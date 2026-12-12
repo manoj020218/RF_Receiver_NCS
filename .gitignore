@@ -5,3 +5,4 @@
 firmware/*.log
 releases/**/*.bin
 releases/**/*.apk
+releases/**/*.aab
