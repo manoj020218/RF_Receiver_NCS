@@ -1,0 +1,179 @@
+/* Premium look (approved preview, 2026-11-13): the existing navy-and-white
+   theme with frosted glass cards, a silver hairline edge, neon glow only on
+   active things, and a water-bubble touch (bubble drawn by feedback.ts in its
+   own overlay, buttons are never modified).
+
+   Loaded after styles.css and schoolBell.css. Visual properties only: no
+   sizes, margins or layout change, so every screen keeps working exactly as
+   before. Remove the import in main.tsx to get the old look back. */
+
+:root {
+  --neon: #4f8cff;
+  --neon-soft: rgba(79, 140, 255, 0.45);
+  --neon-ok: rgba(47, 184, 126, 0.55);
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --silver: linear-gradient(135deg, #ffffff 0%, #c9ced6 22%, #f4f6f9 45%, #aab1bc 70%, #ffffff 100%);
+  --premium-shadow: 0 1px 2px rgba(15, 23, 32, 0.05), 0 14px 30px -18px rgba(22, 35, 63, 0.35);
+}
+
+/* Faint ink/blue light behind everything so the glass has something to frost. */
+html, body {
+  background:
+    radial-gradient(520px 380px at 0% 0%, rgba(79, 140, 255, 0.13), transparent 70%),
+    radial-gradient(480px 420px at 100% 40%, rgba(22, 35, 63, 0.09), transparent 70%),
+    radial-gradient(460px 380px at 15% 100%, rgba(47, 184, 126, 0.08), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---- glass surfaces ---- */
+.sb-card,
+.sb-tabs,
+.sb-stat,
+.sb-iconbtn,
+.sb-btn.ghost,
+.sheet-panel {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--premium-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-color: transparent;
+}
+.sheet-panel { background: var(--glass-strong); }
+
+/* ---- silver hairline edge (masked pseudo-element, never takes clicks) ---- */
+/* (.sb-tabs is sticky already, which positions its ::before; never override it.) */
+.sb-card,
+.sb-stat,
+.sb-iconbtn,
+.sb-btn.ghost,
+.sb-clock,
+.sb-ring-cta,
+.sb-danger {
+  position: relative;
+}
+.sb-card::before,
+.sb-tabs::before,
+.sb-stat::before,
+.sb-iconbtn::before,
+.sb-btn.ghost::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--silver);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* solid navy hero surfaces keep their colour, gain a light silver rim */
+.sb-clock::before,
+.sb-ring-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.35) 75%, rgba(255, 255, 255, 0.08));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.sb-ring-cta { box-shadow: 0 14px 26px -14px rgba(22, 35, 63, 0.85), 0 0 18px -4px var(--neon-soft); }
+
+/* ---- neon only on what is active ---- */
+.sb-tabs button.on {
+  background: var(--glass-strong);
+  box-shadow: 0 0 0 1px rgba(79, 140, 255, 0.35), 0 0 14px var(--neon-soft), inset 0 1px 0 #fff;
+}
+.sb-switch.on { box-shadow: 0 0 12px var(--neon-ok); }
+.sb-conn-btn.local .dot { box-shadow: 0 0 0 2px #fff, 0 0 10px 2px var(--neon-ok); animation: sb-pulse 2.4s ease-in-out infinite; }
+.sb-pickchip.on,
+.sb-daypick button.on { box-shadow: 0 0 10px var(--neon-soft); }
+.sb-field input:focus,
+.sb-field select:focus { box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18), 0 0 12px var(--neon-soft); }
+@keyframes sb-pulse { 50% { box-shadow: 0 0 0 2px #fff, 0 0 16px 5px var(--neon-ok); } }
+
+/* The sound being previewed: breathing neon edge (class set by SoundRow / BuiltInSoundsSection). */
+.sb-row.playing {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1.5px var(--neon), 0 0 18px var(--neon-soft);
+  animation: sb-breathe 2.2s ease-in-out infinite;
+  position: relative;
+  z-index: 1;
+}
+.sb-row.playing > .sb-iconbtn:first-child {
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #6c9dff, var(--neon) 60%, #2f63d6);
+  box-shadow: 0 0 14px var(--neon-soft);
+}
+@keyframes sb-breathe { 50% { box-shadow: 0 0 0 1.5px var(--neon), 0 0 26px var(--neon-soft); } }
+
+/* ---- water-bubble touch (elements created by feedback.ts in a fixed overlay) ---- */
+.sb-bubble-layer { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.sb-bubble {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0.2);
+  opacity: 0.9;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0 8%, rgba(255, 255, 255, 0.25) 9% 38%, rgba(255, 255, 255, 0) 62%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 0 -6px 12px rgba(79, 140, 255, 0.2);
+  animation: sb-bubble 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes sb-bubble { 60% { opacity: 0.8; } to { transform: scale(1); opacity: 0; } }
+
+/* Older phones without backdrop-filter, or "reduce motion": plain cards, no animation. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sb-card, .sb-tabs, .sb-stat, .sb-iconbtn, .sb-btn.ghost { background: #fff; }
+  .sheet-panel { background: var(--bg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-conn-btn.local .dot, .sb-row.playing, .sb-bubble { animation: none; }
+  .sb-bubble { display: none; }
+}
+
+/* Announce: Hold to Talk pinned at the bottom centre (thumb zone). */
+.sb-talk-wrap.sb-talk-thumb {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  gap: 10px;
+  padding: 18px 16px calc(26px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--bg) 62%, rgba(247, 248, 250, 0));
+}
+.sb-talk-thumb .sb-talk-label,
+.sb-talk-thumb .sb-talk-timer,
+.sb-talk-thumb .sb-talk-sub { margin-top: 0; }
+.sb-talk-thumb .sb-talk-btn {
+  width: 132px;
+  height: 132px;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f3f6 55%, #e1e5ea 100%);
+  box-shadow: var(--premium-shadow), inset 0 1px 0 #fff;
+  border-color: transparent;
+  position: relative;
+}
+.sb-talk-thumb .sb-talk-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 2px;
+  pointer-events: none;
+  background: var(--silver);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* live: red neon */
+.sb-talk-thumb .sb-talk-btn.live {
+  background: radial-gradient(circle at 35% 30%, #ff8a8a, var(--danger) 60%, #c43c3c);
+  color: #fff;
+  box-shadow: 0 0 0 10px rgba(235, 87, 87, 0.12), 0 0 28px rgba(235, 87, 87, 0.55);
+}

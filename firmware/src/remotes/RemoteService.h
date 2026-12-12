@@ -18,6 +18,9 @@ class RemoteService {
   RemoteEvent StartLearning(uint32_t nowMs, uint32_t durationMs);
   bool FreezeLearningCandidate();
   RemoteEvent CompleteLearning(const RemoteMetadata &metadata, uint32_t nowMs);
+  /* Change a learned remote's bed / ward / name / type (the app's bed list). */
+  bool UpdateRemote(uint8_t slot, const RemoteMetadata &metadata, uint32_t nowMs);
+  bool RemoveRemote(uint8_t slot);
   bool IsLearningActive() const;
   bool IsLearningCandidateReady() const;
   uint32_t LearningRemainingMs(uint32_t nowMs) const;

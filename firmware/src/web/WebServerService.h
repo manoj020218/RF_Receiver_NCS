@@ -75,6 +75,9 @@ class WebServerService {
   void HandleLearnStart();
   void HandleLearnFreeze();
   void HandleRemoteSave();
+  void HandleRemoteUpdate();
+  void HandleRemoteDelete();
+  void HandleNotFound();
   void HandleCallAttend();
   void HandleNurseSettingsGet();
   void HandleNurseSettingsPut();

@@ -55,6 +55,8 @@ bool WebServerService::Begin() {
             [this]() { HandleProvisioningInfo(); });
   server.on("/api/v1/remotes", HTTP_GET, [this]() { HandleRemotes(); });
   server.on("/api/v1/remotes", HTTP_POST, [this]() { HandleRemoteSave(); });
+  server.on("/api/v1/remotes/update", HTTP_POST, [this]() { HandleRemoteUpdate(); });
+  server.on("/api/v1/remotes/delete", HTTP_POST, [this]() { HandleRemoteDelete(); });
   server.on("/api/v1/remotes/learn/start", HTTP_POST,
             [this]() { HandleLearnStart(); });
   server.on("/api/v1/remotes/learn/freeze", HTTP_POST,
@@ -73,11 +75,27 @@ bool WebServerService::Begin() {
   server.on("/api/v1/ota/cloud", HTTP_POST, [this]() { HandleOtaCloud(); });
   server.on("/update", HTTP_POST, [this]() { HandleUpdateDone(); },
             [this]() { HandleUpdateUpload(); });
+  // The phone app runs from another origin (http://localhost in the WebView):
+  // every reply carries Access-Control-Allow-Origin, and preflights are answered here.
+  server.enableCORS(true);
+  server.onNotFound([this]() { HandleNotFound(); });
   server.begin();
   return true;
 }
 
 void WebServerService::Tick() { Server().handleClient(); }
+
+void WebServerService::HandleNotFound() {
+  auto &server = Server();
+  if (server.method() == HTTP_OPTIONS) {
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+    server.sendHeader("Access-Control-Max-Age", "600");
+    server.send(204);
+    return;
+  }
+  server.send(404, "application/json", "{\"status\":\"not_found\"}");
+}
 
 void WebServerService::RecordRfObservation(
     const rf::ReceiverEvent &receiverEvent, const remotes::RemoteEvent *remoteEvent,

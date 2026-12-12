@@ -1,0 +1,108 @@
+import { useState } from "react";
+import { FiArrowLeft, FiCheckCircle, FiRadio, FiWifi } from "react-icons/fi";
+
+import { prepareNotifications, unlockAlarmSound } from "./alarm";
+import { HOTSPOT_HOST, receiverApi } from "./api";
+import type { SavedReceiver } from "./saved";
+
+export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedReceiver) => void; onBack?: () => void }) {
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function connect(host: string) {
+    unlockAlarmSound();
+    prepareNotifications();
+    setBusy(true);
+    setError("");
+    try {
+      const device = await receiverApi(host).probe();
+      const status = await receiverApi(host).status().catch(() => null);
+      onAdded({
+        deviceId: device.deviceId,
+        name: device.productName && device.productName !== "" ? `Nurse Call ${device.deviceId.slice(-4)}` : device.deviceId,
+        host,
+        lanIp: status?.stationIp
+      });
+    } catch {
+      setError(
+        host === HOTSPOT_HOST
+          ? "No receiver found. Connect this phone to the receiver's Wi-Fi first (name starts with JNX), then try again."
+          : `Nothing answered at ${host}. Check the address and that the phone is on the same Wi-Fi.`
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const typed = address.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+
+  return (
+    <div className="sb-page">
+      {onBack ? (
+        <div className="sb-back">
+          <button className="sb-iconbtn" onClick={onBack} type="button">
+            <FiArrowLeft size={15} />
+          </button>
+          <h2>Add a receiver</h2>
+        </div>
+      ) : (
+        <div className="sb-head">
+          <div className="hi">
+            <h1>Jenix Nurse Call</h1>
+            <p>Set up the call receiver</p>
+          </div>
+        </div>
+      )}
+
+      <div className="sb-card">
+        <div className="sb-row">
+          <div className="swatch">1</div>
+          <div className="body">
+            <div className="t">Power on the receiver</div>
+            <div className="s">Its LED blinks while it waits for setup.</div>
+          </div>
+        </div>
+        <div className="sb-row">
+          <div className="swatch">2</div>
+          <div className="body">
+            <div className="t">Join its Wi-Fi</div>
+            <div className="s">In phone Settings › Wi-Fi pick the network starting with JNX. Stay connected if the phone says "no internet".</div>
+          </div>
+        </div>
+        <div className="sb-row">
+          <div className="swatch">3</div>
+          <div className="body">
+            <div className="t">Tap Connect</div>
+            <div className="s">The phone also sets the receiver's clock.</div>
+          </div>
+        </div>
+      </div>
+
+      <button className="sb-btn primary" disabled={busy} onClick={() => void connect(HOTSPOT_HOST)} type="button">
+        <FiRadio size={15} /> {busy ? "Looking for the receiver…" : "Connect to receiver"}
+      </button>
+
+      <div className="sb-sec" style={{ marginTop: 22 }}>
+        <h3>Already on the hospital Wi-Fi?</h3>
+      </div>
+      <div className="sb-field">
+        <label>
+          <FiWifi size={12} /> Receiver address
+        </label>
+        <input
+          inputMode="decimal"
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="e.g. 192.168.1.50"
+          type="text"
+          value={address}
+        />
+      </div>
+      <button className="sb-btn ghost" disabled={busy || !typed} onClick={() => void connect(typed)} type="button">
+        <FiCheckCircle size={14} /> Connect by address
+      </button>
+
+      {error ? <div className="nc-error">{error}</div> : null}
+    </div>
+  );
+}

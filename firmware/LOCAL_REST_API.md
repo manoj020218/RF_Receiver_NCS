@@ -18,6 +18,13 @@ Base host:
 - `GET /api/v1/remotes`
 - `POST /api/v1/remotes/learn/start`
 - `POST /api/v1/remotes`
+- `POST /api/v1/remotes/update` (0.2.1): `{"slot":3,"bedId":"12","wardId":"ICU","name":"Bed 12","type":2}`;
+  fields left out keep their value. `404 not_found` for an unknown slot.
+- `POST /api/v1/remotes/delete` (0.2.1): `{"slot":3}`.
+
+Learning from an app: `learn/start`, then poll `GET /api/v1/status` until
+`learningCandidateReady` is true (the window is 20 s), then `POST /api/v1/remotes`.
+Errors (409): `learning_duplicate`, `capacity_full`, `no_learning_candidate`.
 
 Example save request:
 
@@ -135,6 +142,10 @@ Local OTA:
 - file field name can be `firmware`
 
 ## Notes
+
+- CORS (0.2.1): every reply carries `Access-Control-Allow-Origin: *` and `OPTIONS`
+  preflights get 204, so the phone app (WebView origin `http://localhost`) can call the API.
+- `GET /api/v1/status` has `stationIp` (0.2.1) when the receiver is on the hospital Wi-Fi.
 
 - responses are lightweight JSON or plain text
 - there is no session auth layer yet

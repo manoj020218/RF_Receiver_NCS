@@ -1,0 +1,282 @@
+import { useEffect, useState } from "react";
+import { FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
+
+import type { NurseSettings, RelayMode } from "./api";
+import { clockTime, dayLabel } from "./format";
+import type { SavedReceiver } from "./saved";
+import type { Live } from "./useReceiver";
+
+const MODES: Array<{ value: RelayMode; label: string; hint: string }> = [
+  { value: "pulse", label: "Short pulse", hint: "Relay clicks on briefly for each call (siren/strobe with its own timer)" },
+  { value: "timed", label: "On for a time", hint: "Relay stays on for a set time after each call" },
+  { value: "until_attended", label: "Until attended", hint: "Relay stays on while any bed is waiting (with a safety time limit)" },
+  { value: "off", label: "Off", hint: "Relay never switches (display or phones only)" }
+];
+
+const SOURCE: Record<string, string> = { internet: "internet time", phone_or_pc: "set from a phone", not_set: "not set" };
+
+export function SettingsTab({
+  live,
+  receiver,
+  settings,
+  reload,
+  onSaved,
+  onForget
+}: {
+  live: Live;
+  receiver: SavedReceiver;
+  settings: NurseSettings | null;
+  reload: () => Promise<void>;
+  onSaved: (s: NurseSettings) => void;
+  onForget: () => void;
+}) {
+  const [draft, setDraft] = useState<NurseSettings | null>(settings);
+  const [newWard, setNewWard] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ssid, setSsid] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmForget, setConfirmForget] = useState(false);
+
+  useEffect(() => setDraft(settings), [settings]);
+  useEffect(() => {
+    if (!settings) void reload();
+  }, [settings, reload]);
+
+  if (!draft) return <div className="sb-empty">{live.link === "offline" ? "Receiver not reachable." : "Loading settings…"}</div>;
+
+  const relay = draft.relay;
+  const setRelay = (patch: Partial<NurseSettings["relay"]>) => setDraft({ ...draft, relay: { ...relay, ...patch } });
+  const changed = JSON.stringify(draft) !== JSON.stringify(settings);
+
+  async function run(label: string, action: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+      setMessage({ ok: true, text: label });
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof Error ? e.message : "Failed" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const save = () =>
+    run("Settings saved on the receiver", async () => {
+      const saved = await live.api.saveSettings({
+        relay: draft.relay,
+        holdAttendSeconds: draft.holdAttendSeconds,
+        overdueMinutes: draft.overdueMinutes,
+        wards: draft.wards
+      });
+      onSaved(saved);
+    });
+
+  function addWard() {
+    const name = newWard.trim().slice(0, 15);
+    if (!name || !draft || draft.wards.includes(name) || draft.wards.length >= 8) return;
+    setDraft({ ...draft, wards: [...draft.wards, name] });
+    setNewWard("");
+  }
+
+  const time = live.status?.time;
+  const st = live.status;
+
+  return (
+    <>
+      <div className="sb-sec">
+        <h3>Siren / strobe relay</h3>
+      </div>
+      <div className="sb-card nc-pad">
+        <div className="sb-chiprow">
+          {MODES.map((m) => (
+            <button className={`sb-pickchip ${relay.mode === m.value ? "on" : ""}`} key={m.value} onClick={() => setRelay({ mode: m.value })} type="button">
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="nc-hint" style={{ marginBottom: 12 }}>
+          {MODES.find((m) => m.value === relay.mode)?.hint}
+        </div>
+
+        {relay.mode === "pulse" ? (
+          <div className="nc-grid2">
+            <NumberField label="Pulse length (seconds)" max={10} min={0.05} onChange={(v) => setRelay({ pulseMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseMs / 1000} />
+            <NumberField label="Pulses per call" max={20} min={1} onChange={(v) => setRelay({ pulseCount: Math.round(v) })} step={1} value={relay.pulseCount} />
+            {relay.pulseCount > 1 ? (
+              <NumberField label="Gap between pulses (s)" max={10} min={0.05} onChange={(v) => setRelay({ pulseGapMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseGapMs / 1000} />
+            ) : null}
+          </div>
+        ) : null}
+        {relay.mode === "timed" || relay.mode === "until_attended" ? (
+          <NumberField
+            label={relay.mode === "timed" ? "On time (seconds)" : "Safety limit (seconds, 0 = none)"}
+            max={3600}
+            min={0}
+            onChange={(v) => setRelay({ onSeconds: Math.round(v) })}
+            step={5}
+            value={relay.onSeconds}
+          />
+        ) : null}
+
+        {relay.mode !== "off" ? (
+          <>
+            <Toggle label="Again when the patient presses again" on={relay.onRepeat} set={(v) => setRelay({ onRepeat: v })} />
+            <Toggle label="Again when a call becomes late" on={relay.onOverdue} set={(v) => setRelay({ onOverdue: v })} />
+          </>
+        ) : null}
+
+        <button
+          className="sb-btn ghost"
+          disabled={busy || live.link !== "online"}
+          onClick={() => void run("Relay test sent: the siren/strobe should switch now", () => live.api.relayTest())}
+          style={{ marginTop: 8 }}
+          type="button"
+        >
+          <FiZap size={14} /> Test relay now
+        </button>
+      </div>
+
+      <div className="sb-sec">
+        <h3>Calls</h3>
+      </div>
+      <div className="sb-card nc-pad">
+        <div className="nc-grid2">
+          <NumberField label="Hold button to attend (s)" max={30} min={0} onChange={(v) => setDraft({ ...draft, holdAttendSeconds: Math.round(v) })} step={1} value={draft.holdAttendSeconds} />
+          <NumberField label="Call is late after (min)" max={60} min={0} onChange={(v) => setDraft({ ...draft, overdueMinutes: Math.round(v) })} step={1} value={draft.overdueMinutes} />
+        </div>
+        <div className="nc-hint">0 switches the feature off.</div>
+      </div>
+
+      <div className="sb-sec">
+        <h3>Wards</h3>
+        <span className="nc-hint">{draft.wards.length} / 8</span>
+      </div>
+      <div className="sb-card nc-pad">
+        {draft.wards.length === 0 ? <div className="nc-hint" style={{ marginBottom: 10 }}>One ward needs no setup. Add wards if this receiver covers more than one.</div> : null}
+        <div className="sb-chiprow">
+          {draft.wards.map((w) => (
+            <button className="sb-pickchip" key={w} onClick={() => setDraft({ ...draft, wards: draft.wards.filter((x) => x !== w) })} type="button">
+              {w} <FiTrash2 size={11} />
+            </button>
+          ))}
+        </div>
+        {draft.wards.length < 8 ? (
+          <div className="nc-inline">
+            <input maxLength={15} onChange={(e) => setNewWard(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addWard()} placeholder="e.g. ICU, Ward A" type="text" value={newWard} />
+            <button className="sb-iconbtn" disabled={!newWard.trim()} onClick={addWard} type="button">
+              <FiPlus size={16} />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {message ? <div className={message.ok ? "nc-ok" : "nc-error"}>{message.text}</div> : null}
+      <button className="sb-btn primary" disabled={!changed || busy} onClick={() => void save()} type="button">
+        <FiSave size={15} /> Save settings
+      </button>
+
+      <div className="sb-sec" style={{ marginTop: 22 }}>
+        <h3>Receiver</h3>
+      </div>
+      <div className="sb-card">
+        <InfoRow label="Clock" value={time?.epoch ? `${dayLabel(time.epoch, time.tzOffsetMinutes)} ${clockTime(time.epoch, time.tzOffsetMinutes)} · ${SOURCE[time.source] ?? time.source}` : "Not set"} />
+        <InfoRow label="Address" value={live.host} />
+        <InfoRow label="Hospital Wi-Fi" value={st?.wifiConnected ? `${st.stationSsid ?? ""} ${st.stationIp ? `(${st.stationIp})` : ""}` : "Not connected"} />
+        <InfoRow label="Beds learned" value={String(st?.pairedRemotes ?? "—")} />
+        <InfoRow label="Device" value={receiver.deviceId} />
+      </div>
+
+      <div className="sb-sec">
+        <h3>Join hospital Wi-Fi</h3>
+      </div>
+      <div className="sb-card nc-pad">
+        <div className="nc-hint" style={{ marginBottom: 10 }}>
+          Lets every phone on the hospital Wi-Fi see calls, and gives the receiver internet time. Its own Wi-Fi keeps working for setup.
+        </div>
+        <div className="sb-field">
+          <label>
+            <FiWifi size={12} /> Wi-Fi name
+          </label>
+          <input onChange={(e) => setSsid(e.target.value)} type="text" value={ssid} />
+        </div>
+        <div className="sb-field">
+          <label>Password</label>
+          <input onChange={(e) => setPassword(e.target.value)} type="password" value={password} />
+        </div>
+        <button
+          className="sb-btn ghost"
+          disabled={busy || !ssid.trim()}
+          onClick={() => void run("Receiver is joining the Wi-Fi. Its address shows above in a minute.", () => live.api.joinWifi(ssid.trim(), password))}
+          type="button"
+        >
+          <FiWifi size={14} /> Connect receiver to this Wi-Fi
+        </button>
+      </div>
+
+      <div className="sb-danger">
+        <h4>Remove from this phone</h4>
+        <p>The receiver keeps its beds and settings. You can add it again later.</p>
+        {confirmForget ? (
+          <button className="sb-btn danger" onClick={onForget} type="button">
+            <FiTrash2 size={14} /> Yes, remove
+          </button>
+        ) : (
+          <button className="sb-btn ghost" onClick={() => setConfirmForget(true)} type="button">
+            Remove receiver from this phone
+          </button>
+        )}
+      </div>
+
+      <div className="sb-info">
+        <FiInfo size={14} style={{ flex: "0 0 auto" }} />
+        <span>Jenix Nurse Call app {__APP_VERSION__}. Works without internet.</span>
+      </div>
+    </>
+  );
+}
+
+function NumberField({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  return (
+    <div className="sb-field">
+      <label>{label}</label>
+      <input
+        inputMode="decimal"
+        max={max}
+        min={min}
+        onBlur={() => setText(String(value))}
+        onChange={(e) => {
+          setText(e.target.value);
+          const v = Number(e.target.value);
+          if (e.target.value !== "" && Number.isFinite(v) && v >= min && v <= max) onChange(v);
+        }}
+        step={step}
+        type="number"
+        value={text}
+      />
+    </div>
+  );
+}
+
+function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <div className="nc-toggle">
+      <span>{label}</span>
+      <button aria-checked={on} aria-label={label} className={`sb-switch ${on ? "on" : ""}`} onClick={() => set(!on)} role="switch" type="button" />
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="sb-row">
+      <div className="body">
+        <div className="s">{label}</div>
+        <div className="t">{value}</div>
+      </div>
+    </div>
+  );
+}

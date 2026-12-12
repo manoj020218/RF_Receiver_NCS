@@ -279,6 +279,15 @@ Phases 2 and 7 can run in parallel once Q1–Q4 are answered.
   - web page updated.
   - Built (RAM 28.9 %, flash 74 %); native tests pass; **not yet run on a board**.
   - Release files: `releases/0.2.0/`.
+- **Receiver 0.2.1 + phone app 0.1.0 (demo build), done 2026-12-12:**
+  - firmware: CORS, edit/remove a bed, LAN IP in status. Files: `releases/0.2.1/`.
+  - app `app/` (Capacitor 7 + React, id `one.jenix.nursecall`, School Bell scaffold):
+    Calls (live, 2 s poll, alarm + vibration + notification, Attend with the nurse's name,
+    wards this phone follows), Beds (learn by one press, ward chips, edit/remove),
+    History (response times, who and how), Settings (relay mode and test, hold and
+    late times, wards, hospital Wi-Fi). Sets the receiver clock from the phone.
+  - Debug APK only. Still to do for a store release: own icon, signing key, and a
+    foreground service so the alarm rings while the app is closed.
 - **Next:**
   - the phase 1 bench measurement with your remotes;
   - then phase 3, the token display link: speech "Bed number 12" and calls scrolling bottom to top;

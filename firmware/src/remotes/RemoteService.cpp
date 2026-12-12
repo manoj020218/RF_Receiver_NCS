@@ -200,6 +200,25 @@ RemoteEvent RemoteService::BuildMappedProfileEvent(
   return event;
 }
 
+bool RemoteService::UpdateRemote(uint8_t slot, const RemoteMetadata &metadata,
+                                 uint32_t nowMs) {
+  const RemoteRecord *existing = repository_.FindBySlot(slot);
+  if (existing == nullptr) return false;
+  RemoteRecord record = *existing;
+  CopyText(record.name, sizeof(record.name), metadata.name);
+  CopyText(record.wardId, sizeof(record.wardId), metadata.wardId);
+  CopyText(record.roomId, sizeof(record.roomId), metadata.roomId);
+  CopyText(record.bedId, sizeof(record.bedId), metadata.bedId);
+  if (metadata.type != RemoteButtonType::kUnknown) record.type = metadata.type;
+  record.updatedAtMs = nowMs;
+  return repository_.Upsert(record);
+}
+
+bool RemoteService::RemoveRemote(uint8_t slot) {
+  if (repository_.FindBySlot(slot) == nullptr) return false;
+  return repository_.Remove(slot);
+}
+
 void RemoteService::CopyText(char *destination, size_t size,
                              const char *source) {
   std::snprintf(destination, size, "%s", source == nullptr ? "" : source);

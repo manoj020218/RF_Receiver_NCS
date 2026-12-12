@@ -4,3 +4,4 @@
 *.lck
 firmware/*.log
 releases/**/*.bin
+releases/**/*.apk

@@ -5,6 +5,7 @@
 #include "web/WebServerService.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
 
 #include "web/WebServerShared.h"
 
@@ -23,6 +24,7 @@ void WebServerService::AttachNurse(nurse::NurseSettingsStore *settings,
 void WebServerService::AppendNurseStatus(JsonDocument &document) const {
   const uint32_t nowMs = millis();
   document["activeCalls"] = callManager_.ActiveCount();
+  if (wifiManager_.IsStationConnected()) document["stationIp"] = WiFi.localIP().toString();
   if (relay_ != nullptr) {
     document["relayAvailable"] = relay_->Available();
     document["relayOn"] = relay_->IsOn();

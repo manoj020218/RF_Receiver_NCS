@@ -179,6 +179,56 @@ void WebServerService::HandleCallAttend() {
                 ok ? "{\"status\":\"attended\"}" : "{\"status\":\"not_found\"}");
 }
 
+/* {"slot": 3, "name": "Bed 12", "bedId": "12", "wardId": "ICU", "roomId": "", "type": 2} */
+void WebServerService::HandleRemoteUpdate() {
+  StaticJsonDocument<384> request;
+  if (deserializeJson(request, Server().arg("plain")) != DeserializationError::Ok) {
+    Server().send(400, "application/json", "{\"status\":\"invalid_json\"}");
+    return;
+  }
+  const uint8_t slot = request["slot"] | 0;
+  const remotes::RemoteRecord *existing = remoteService_.repository().FindBySlot(slot);
+  if (existing == nullptr) {
+    Server().send(404, "application/json", "{\"status\":\"not_found\"}");
+    return;
+  }
+  remotes::RemoteMetadata metadata{};
+  strlcpy(metadata.name, request["name"] | existing->name, sizeof(metadata.name));
+  strlcpy(metadata.wardId, request["wardId"] | existing->wardId, sizeof(metadata.wardId));
+  strlcpy(metadata.roomId, request["roomId"] | existing->roomId, sizeof(metadata.roomId));
+  strlcpy(metadata.bedId, request["bedId"] | existing->bedId, sizeof(metadata.bedId));
+  metadata.type = static_cast<remotes::RemoteButtonType>(
+      request["type"] | static_cast<uint8_t>(existing->type));
+  const bool ok = remoteService_.UpdateRemote(slot, metadata, millis());
+  Server().send(ok ? 200 : 500, "application/json",
+                ok ? "{\"status\":\"remote_updated\"}" : "{\"status\":\"save_failed\"}");
+}
+
+/* {"slot": 3} */
+void WebServerService::HandleRemoteDelete() {
+  StaticJsonDocument<64> request;
+  if (deserializeJson(request, Server().arg("plain")) != DeserializationError::Ok) {
+    Server().send(400, "application/json", "{\"status\":\"invalid_json\"}");
+    return;
+  }
+  const uint8_t slot = request["slot"] | 0;
+  const remotes::RemoteRecord *existing = remoteService_.repository().FindBySlot(slot);
+  if (existing == nullptr) {
+    Server().send(404, "application/json", "{\"status\":\"not_found\"}");
+    return;
+  }
+  events::SystemEvent event{};
+  event.type = events::SystemEventType::kRemoteDeleted;
+  event.uptimeMs = millis();
+  event.remoteSlot = slot;
+  std::snprintf(event.remoteName, sizeof(event.remoteName), "%s", existing->name);
+  std::snprintf(event.bedId, sizeof(event.bedId), "%s", existing->bedId);
+  const bool ok = remoteService_.RemoveRemote(slot);
+  if (ok) PublishSystemEvent(event);
+  Server().send(ok ? 200 : 500, "application/json",
+                ok ? "{\"status\":\"remote_deleted\"}" : "{\"status\":\"save_failed\"}");
+}
+
 void WebServerService::HandleNetworkUpdate() {
   DynamicJsonDocument request(2048);
   const DeserializationError error =

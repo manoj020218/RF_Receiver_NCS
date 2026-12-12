@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 - 2026-12-12
+
+For the Jenix Nurse Call phone app.
+- CORS on every reply, and `OPTIONS` preflights are answered, so the app can call the API.
+- `POST /api/v1/remotes/update` and `/remotes/delete`: edit a bed's number, ward or type, or
+  remove it, without learning the remote again.
+- `stationIp` in the status, so the app finds the receiver on the hospital Wi-Fi.
+
 ## 0.2.0 - 2026-12-12 (Smart Nurse Calling System)
 
 First nurse-call build of the receiver; see `../PROJECT_PLAN.md`.
