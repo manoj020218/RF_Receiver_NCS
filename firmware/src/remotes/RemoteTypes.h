@@ -1,0 +1,72 @@
+#pragma once
+
+#include <cstdint>
+
+#include "rf/RfTypes.h"
+
+namespace remotes {
+
+enum class RemoteButtonType : uint8_t {
+  kUnknown = 0,
+  kSos,
+  kNurseCall,
+  kServiceCall,
+  kFood,
+  kWater,
+  kToiletAssistance,
+  kHousekeeping,
+  kCustom,
+};
+
+enum class RemoteEventType : uint8_t {
+  kNone = 0,
+  kMappedRemote,
+  kUnknownRemote,
+  kLearningCandidate,
+  kLearningDuplicate,
+  kLearningConflict,
+  kLearningTimeout,
+  kLearningSaved,
+  kLearningCapacityFull,
+};
+
+struct RemoteMetadata {
+  char name[32]{};
+  char siteId[16]{};
+  char wardId[16]{};
+  char roomId[16]{};
+  char bedId[16]{};
+  RemoteButtonType type = RemoteButtonType::kUnknown;
+};
+
+struct RemoteRecord {
+  uint8_t slot = 0;
+  uint32_t remoteId = 0;
+  uint8_t buttonCode = 0;
+  uint32_t rawCode = 0;
+  char name[32]{};
+  char siteId[16]{};
+  char wardId[16]{};
+  char roomId[16]{};
+  char bedId[16]{};
+  RemoteButtonType type = RemoteButtonType::kUnknown;
+  bool enabled = false;
+  uint32_t createdAtMs = 0;
+  uint32_t updatedAtMs = 0;
+  uint32_t lastSeenAtMs = 0;
+  uint32_t pressCountLifetime = 0;
+
+  bool Matches(const rf::DecodedRfFrame &frame) const {
+    return rawCode == frame.rawCode && remoteId == frame.remoteId &&
+           buttonCode == frame.buttonCode;
+  }
+};
+
+struct RemoteEvent {
+  RemoteEventType type = RemoteEventType::kNone;
+  rf::DecodedRfFrame frame{};
+  RemoteRecord remote{};
+};
+
+}  // namespace remotes
+

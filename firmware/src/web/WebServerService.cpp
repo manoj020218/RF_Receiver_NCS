@@ -1,0 +1,113 @@
+#include "web/WebServerService.h"
+
+#include <LittleFS.h>
+
+#include "config/TestBuildConfig.h"
+#include "web/WebServerShared.h"
+
+namespace web {
+
+namespace {
+
+WebServer gServer(80);
+
+}  // namespace
+
+WebServer &Server() { return gServer; }
+
+void SendJson(const JsonDocument &document) {
+  String payload;
+  serializeJson(document, payload);
+  gServer.send(200, "application/json", payload);
+}
+
+WebServerService::WebServerService(
+    const identity::DeviceIdentity &deviceIdentity,
+    config::ConfigManager &configManager, connectivity::WifiManager &wifiManager,
+    remotes::RemoteService &remoteService, calls::CallManager &callManager,
+    mqtt::MqttService &mqttService, ota::OtaManager &otaManager,
+    connectivity::BleProvisioningService &bleProvisioning,
+    connectivity::EspNowService &espNowService)
+    : deviceIdentity_(deviceIdentity),
+      configManager_(configManager),
+      wifiManager_(wifiManager),
+      remoteService_(remoteService),
+      callManager_(callManager),
+      mqttService_(mqttService),
+      otaManager_(otaManager),
+      bleProvisioning_(bleProvisioning),
+      espNowService_(espNowService) {}
+
+bool WebServerService::Begin() {
+  auto &server = Server();
+  server.on("/", HTTP_GET, [this]() { HandleIndex(); });
+  server.on("/api/v1/device", HTTP_GET, [this]() { HandleDevice(); });
+  server.on("/api/v1/status", HTTP_GET, [this]() { HandleStatus(); });
+  server.on("/api/v1/rf/last", HTTP_GET, [this]() { HandleLastRf(); });
+  if (config::kEnableRfProfileProvisioning) {
+    server.on("/api/v1/rf/profiles", HTTP_GET, [this]() { HandleRfProfiles(); });
+    server.on("/api/v1/rf/profiles", HTTP_POST,
+              [this]() { HandleRfProfileSave(); });
+  }
+  server.on("/api/v1/config", HTTP_GET, [this]() { HandleConfig(); });
+  server.on("/api/v1/config", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
+  server.on("/api/v1/provisioning/info", HTTP_GET,
+            [this]() { HandleProvisioningInfo(); });
+  server.on("/api/v1/remotes", HTTP_GET, [this]() { HandleRemotes(); });
+  server.on("/api/v1/remotes", HTTP_POST, [this]() { HandleRemoteSave(); });
+  server.on("/api/v1/remotes/learn/start", HTTP_POST,
+            [this]() { HandleLearnStart(); });
+  server.on("/api/v1/remotes/learn/freeze", HTTP_POST,
+            [this]() { HandleLearnFreeze(); });
+  server.on("/api/v1/calls/active", HTTP_GET, [this]() { HandleCalls(); });
+  server.on("/api/v1/calls/history", HTTP_GET,
+            [this]() { HandleCallHistory(); });
+  server.on("/api/v1/calls/attend", HTTP_POST, [this]() { HandleCallAttend(); });
+  server.on("/api/v1/network", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
+  server.on("/api/v1/ota/status", HTTP_GET, [this]() { HandleOtaStatus(); });
+  server.on("/api/v1/ota/cloud", HTTP_POST, [this]() { HandleOtaCloud(); });
+  server.on("/update", HTTP_POST, [this]() { HandleUpdateDone(); },
+            [this]() { HandleUpdateUpload(); });
+  server.begin();
+  return true;
+}
+
+void WebServerService::Tick() { Server().handleClient(); }
+
+void WebServerService::RecordRfObservation(
+    const rf::ReceiverEvent &receiverEvent, const remotes::RemoteEvent *remoteEvent,
+    uint32_t nowMs) {
+  const bool hasMappedRemote =
+      remoteEvent != nullptr &&
+      remoteEvent->type == remotes::RemoteEventType::kMappedRemote;
+  if (lastRfObservation_.valid &&
+      receiverEvent.type == rf::ReceiverEventType::kDecodeFailed &&
+      !hasMappedRemote &&
+      lastRfObservation_.receiverEvent.type != rf::ReceiverEventType::kDecodeFailed &&
+      nowMs - lastRfObservation_.observedAtMs < 300U) {
+    return;
+  }
+
+  lastRfObservation_.valid = true;
+  lastRfObservation_.receiverEvent = receiverEvent;
+  lastRfObservation_.remoteEvent = remoteEvent == nullptr ? remotes::RemoteEvent{}
+                                                          : *remoteEvent;
+  lastRfObservation_.observedAtMs = nowMs;
+}
+
+void WebServerService::HandleIndex() {
+  File file = LittleFS.open("/index.html", FILE_READ);
+  if (!file) {
+    Server().send(404, "text/plain", "index.html missing");
+    return;
+  }
+  Server().streamFile(file, "text/html");
+  file.close();
+}
+
+void WebServerService::PublishSystemEvent(const events::SystemEvent &event) {
+  mqttService_.PublishSystemEvent(configManager_.settings(), event);
+  espNowService_.PublishSystemEvent(event);
+}
+
+}  // namespace web

@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jenix Smart RF Nurse Call Receiver</title>
+  <style>
+    :root { --bg:#f2ede3; --panel:#fffdf8; --ink:#1d2730; --muted:#63707a; --line:#d8d1c3; --accent:#a61b1b; --good:#1e6d53; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",sans-serif; color:var(--ink); background:linear-gradient(180deg,#faf6ef,#e8edf1); }
+    main { max-width:1180px; margin:0 auto; padding:22px; display:grid; gap:16px; }
+    .hero,.panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 24px rgba(29,39,48,.08); }
+    .hero { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; }
+    .hero-actions { display:grid; gap:10px; min-width:320px; }
+    .rf-quick { border:1px solid #e5ddd1; border-radius:12px; padding:12px; background:#fff; min-width:320px; }
+    .rf-quick strong { display:block; margin-bottom:6px; }
+    .rf-quick-lines { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+    .rf-raw { border:1px solid #e5ddd1; border-radius:12px; padding:12px; background:#fff; min-width:320px; }
+    .rf-raw strong { display:block; margin-bottom:6px; }
+    .rf-raw pre { margin:0; white-space:pre-wrap; word-break:break-word; font:12px/1.45 "Consolas","Courier New",monospace; color:var(--ink); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+    .wide { display:grid; grid-template-columns:1.3fr .9fr; gap:16px; }
+    h1,h2,h3,p { margin:0; }
+    h2 { margin-bottom:12px; }
+    .muted { color:var(--muted); }
+    .stats { display:grid; gap:10px; }
+    .stat { display:flex; justify-content:space-between; border-bottom:1px solid #e9e3d8; padding-bottom:8px; }
+    .stat:last-child { border-bottom:none; padding-bottom:0; }
+    .list { display:grid; gap:12px; }
+    .item { border:1px solid #e5ddd1; border-radius:12px; padding:12px; background:#fff; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    label { display:grid; gap:6px; font-size:13px; color:var(--muted); }
+    input,select,button { width:100%; border:1px solid #c9d2d8; border-radius:10px; padding:10px 12px; font:inherit; }
+    button { background:var(--ink); color:#fff; cursor:pointer; border:none; }
+    button.alt { background:var(--accent); }
+    button.soft { background:#dde6eb; color:var(--ink); }
+    .row { display:flex; gap:10px; flex-wrap:wrap; }
+    .row button { width:auto; min-width:170px; }
+    .pill { display:inline-flex; align-items:center; padding:5px 10px; border-radius:999px; background:#f1e7d8; color:var(--ink); font-size:12px; }
+    .hidden { display:none !important; }
+    .message { min-height:18px; font-size:13px; margin-top:10px; color:var(--accent); }
+    .ok { color:var(--good); }
+    @media (max-width:900px) { .wide,.form-grid { grid-template-columns:1fr; } .hero { flex-direction:column; align-items:flex-start; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Jenix Smart RF Nurse Call Receiver</h1>
+        <p class="muted" id="deviceLine">Loading device identity...</p>
+      </div>
+      <div class="hero-actions">
+        <div class="row">
+          <button class="alt" id="learnBtn">Start 20s Learn Window</button>
+          <button class="soft" id="refreshBtn">Refresh Now</button>
+          <span class="pill" id="learnCountdown">Learn idle</span>
+        </div>
+        <div class="rf-quick">
+          <strong>Last RF Signal</strong>
+          <div class="rf-quick-lines" id="rfQuick">
+            <div>No RF signal captured yet.</div>
+          </div>
+        </div>
+        <div class="rf-raw" id="rfRawCard">
+          <strong>Raw RF Capture</strong>
+          <pre id="rfRaw">No raw frame captured yet.</pre>
+        </div>
+        <div class="rf-quick" id="bindCandidateCard">
+          <strong>Learn And Bind Remote</strong>
+          <div class="rf-quick-lines" id="bindCandidateInfo">
+            <div>Waiting for decoded remote signal.</div>
+          </div>
+          <div class="row hidden" id="bindActionRow" style="margin-top:10px">
+            <button id="showBindFormBtn">Save Remote</button>
+          </div>
+          <form id="bindRemoteForm" class="hidden" style="margin-top:12px">
+            <div class="form-grid">
+              <label>Name<input name="name" required></label>
+              <label>Type<select name="type"><option value="2">Nurse Call</option><option value="1">SOS</option><option value="3">Service Call</option><option value="4">Food</option><option value="5">Water</option><option value="6">Toilet Assistance</option><option value="7">Housekeeping</option><option value="8">Custom</option></select></label>
+              <label>Site ID<input name="siteId"></label>
+              <label>Ward ID<input name="wardId"></label>
+              <label>Room ID<input name="roomId"></label>
+              <label>Bed ID<input name="bedId"></label>
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button type="submit">Bind Remote</button>
+            </div>
+          </form>
+          <div class="message" id="bindRemoteMessage"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wide">
+      <article class="panel">
+        <h2>Status</h2>
+        <div class="stats" id="status"></div>
+      </article>
+
+      <article class="panel">
+        <h2>Provisioning</h2>
+        <div class="stats" id="provisioning"></div>
+      </article>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Receiver Config</h2>
+        <form id="configForm">
+          <div class="form-grid">
+            <label>Display Name<input name="deviceDisplayName"></label>
+            <label>Tenant ID<input name="tenantId"></label>
+            <label>Site ID<input name="siteId"></label>
+            <label>Ward ID<input name="wardId"></label>
+            <label>Room ID<input name="roomId"></label>
+            <label>BLE Provisioning<select name="bleProvisioningEnabled"><option value="1">Enabled</option><option value="0">Disabled</option></select></label>
+            <label>Wi-Fi SSID<input name="wifiSsid"></label>
+            <label>Wi-Fi Password<input name="wifiPassword" type="password" placeholder="Leave blank to keep current"></label>
+            <label>MQTT Enabled<select name="mqttEnabled"><option value="0">Disabled</option><option value="1">Enabled</option></select></label>
+            <label>MQTT Host<input name="mqttHost"></label>
+            <label>MQTT Port<input name="mqttPort" type="number"></label>
+            <label>MQTT Username<input name="mqttUsername"></label>
+            <label>MQTT Password<input name="mqttPassword" type="password" placeholder="Leave blank to keep current"></label>
+            <label>ESP-NOW Enabled<select name="espNowEnabled"><option value="0">Disabled</option><option value="1">Enabled</option></select></label>
+            <label>ESP-NOW Broadcast<select name="espNowBroadcast"><option value="1">Enabled</option><option value="0">Disabled</option></select></label>
+            <label>ESP-NOW Channel<input name="espNowChannel" type="number" min="0" max="14"></label>
+            <label>ESP-NOW Peer MAC<input name="espNowPeerMac" placeholder="AA:BB:CC:DD:EE:FF"></label>
+            <label>OTA URL<input name="otaUrl" placeholder="https://example.com/firmware.bin"></label>
+            <label>OTA Channel<input name="otaChannel"></label>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button type="submit">Save Config</button>
+          </div>
+        </form>
+        <div class="message" id="configMessage"></div>
+      </article>
+
+      <article class="panel">
+        <h2>OTA Update</h2>
+        <div class="form-grid">
+          <label>Firmware URL<input id="otaUrl" placeholder="https://example.com/firmware.bin"></label>
+          <label>Target Version<input id="otaVersion" placeholder="JNX-RFNC v0.2.0"></label>
+          <label>Checksum<input id="otaChecksum" placeholder="optional md5: or sha256:"></label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="queueOtaBtn">Queue Cloud OTA</button>
+        </div>
+        <hr style="border:none;border-top:1px solid #e9e3d8;margin:18px 0">
+        <label>Local Firmware File<input id="firmwareFile" type="file" accept=".bin"></label>
+        <div class="row" style="margin-top:14px">
+          <button class="soft" id="uploadBtn">Upload Local Firmware</button>
+        </div>
+        <div class="message" id="otaMessage"></div>
+      </article>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Active Calls</h2>
+        <div class="list" id="calls"></div>
+      </article>
+
+      <article class="panel">
+        <h2>Bound Remotes</h2>
+        <div class="list" id="remotes"></div>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Last 10 Nurse Attended</h2>
+      <p class="muted" style="margin-bottom:12px">Times are shown relative to receiver boot because this build does not yet use real date/time.</p>
+      <div class="list" id="attendedHistory"></div>
+    </section>
+
+    <section class="grid" id="rfProfilesSection">
+      <article class="panel">
+        <h2>Save RF Profile</h2>
+        <p class="muted" style="margin-bottom:12px">Use this for unsupported 433 MHz remotes that show a stable signature even when decode says invalid timing or invalid bit count.</p>
+        <form id="rfProfileForm">
+          <div class="form-grid">
+            <label>Profile Name<input name="name" required placeholder="Remote family or chip guess"></label>
+            <label>Type<select name="type"><option value="2">Nurse Call</option><option value="1">SOS</option><option value="3">Service Call</option><option value="4">Food</option><option value="5">Water</option><option value="6">Toilet Assistance</option><option value="7">Housekeeping</option><option value="8">Custom</option></select></label>
+            <label>Site ID<input name="siteId"></label>
+            <label>Ward ID<input name="wardId"></label>
+            <label>Room ID<input name="roomId"></label>
+            <label>Bed ID<input name="bedId" placeholder="Bed or vehicle id"></label>
+            <label style="grid-column:1 / -1">Notes<input name="notes" placeholder="Any observation about this remote"></label>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button type="submit">Save Last RF Profile As Remote</button>
+          </div>
+        </form>
+        <div class="message" id="rfProfileMessage"></div>
+      </article>
+
+      <article class="panel">
+        <h2>Saved RF Profiles</h2>
+        <div class="list" id="rfProfiles"></div>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    const deviceFeatures = {
+      rfDiagnosticsEnabled: false,
+      rfProfileProvisioningEnabled: false
+    };
+    const formState = {
+      configForm: { dirty: false },
+      bindRemoteForm: { dirty: false },
+      rfProfileForm: { dirty: false }
+    };
+    let bindFormVisible = false;
+    let activeCandidateKey = "";
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, options);
+      const contentType = response.headers.get("content-type") || "";
+      const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+      if (!response.ok) {
+        throw new Error(typeof payload === "string" ? payload : (payload.message || payload.status || "Request failed"));
+      }
+      return payload;
+    }
+
+    function setMessage(id, text, ok) {
+      const el = document.getElementById(id);
+      el.textContent = text || "";
+      el.className = ok ? "message ok" : "message";
+    }
+
+    function card(html) {
+      const el = document.createElement("div");
+      el.className = "item";
+      el.innerHTML = html;
+      return el;
+    }
+
+    function fillForm(form, data) {
+      Object.keys(data).forEach(key => {
+        const field = form.elements.namedItem(key);
+        if (field && !String(key).includes("Password")) field.value = data[key];
+      });
+      form.elements.namedItem("wifiPassword").value = "";
+      form.elements.namedItem("mqttPassword").value = "";
+    }
+
+    function fillDefaultsIfEmpty(form, data, keys) {
+      keys.forEach(key => {
+        const field = form.elements.namedItem(key);
+        if (!field) return;
+        if (field.value && String(field.value).trim() !== "") return;
+        field.value = data[key] || "";
+      });
+    }
+
+    function remoteTypeLabel(value) {
+      const map = {
+        0: "Unknown",
+        1: "SOS",
+        2: "Nurse Call",
+        3: "Service Call",
+        4: "Food",
+        5: "Water",
+        6: "Toilet Assistance",
+        7: "Housekeeping",
+        8: "Custom"
+      };
+      return map[Number(value)] || "Unknown";
+    }
+
+    function callStatusLabel(value) {
+      const map = {
+        idle: "Idle",
+        active_unattended: "Active",
+        attended: "Attended",
+        cleared: "Cleared",
+        recovered_after_reboot: "Recovered"
+      };
+      return map[value] || value || "Unknown";
+    }
+
+    function formatAgeMs(value) {
+      const ms = Number(value || 0);
+      if (ms < 1000) return `${ms} ms ago`;
+      if (ms < 60000) return `${(ms / 1000).toFixed(1)}s ago`;
+      return `${(ms / 60000).toFixed(1)}m ago`;
+    }
+
+    function formatUptimeMs(value) {
+      const ms = Number(value || 0);
+      if (ms < 1000) return `+${ms} ms`;
+      if (ms < 60000) return `+${(ms / 1000).toFixed(1)}s`;
+      return `+${(ms / 60000).toFixed(1)}m`;
+    }
+
+    function formatDurationMs(value) {
+      const ms = Number(value || 0);
+      if (ms < 1000) return `${ms} ms`;
+      if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
+      return `${(ms / 60000).toFixed(1)}m`;
+    }
+
+    function isFormBusy(formId) {
+      const form = document.getElementById(formId);
+      const active = document.activeElement;
+      return !!(formState[formId]?.dirty || (active && form.contains(active)));
+    }
+
+    function markFormDirty(formId, dirty) {
+      if (formState[formId]) formState[formId].dirty = dirty;
+    }
+
+    function wireFormState(formId) {
+      const form = document.getElementById(formId);
+      if (!form || !formState[formId]) return;
+      form.addEventListener("input", () => markFormDirty(formId, true));
+      form.addEventListener("change", () => markFormDirty(formId, true));
+    }
+
+    function candidateKeyFromRf(rf) {
+      if (!rf || !rf.seen) return "";
+      return [rf.remoteIdHex || "", rf.rawCodeHex || "", rf.buttonCode ?? "", rf.bitLength ?? ""].join("|");
+    }
+
+    function ensureBindFormDefaults(config, status) {
+      const form = document.getElementById("bindRemoteForm");
+      if (isFormBusy("bindRemoteForm")) return;
+      const defaultName = `remote-${(status.pairedRemotes || 0) + 1}`;
+      if (!form.elements.namedItem("name").value.trim()) {
+        form.elements.namedItem("name").value = defaultName;
+      }
+      fillDefaultsIfEmpty(form, config, ["siteId", "wardId", "roomId"]);
+    }
+
+    function setLearnCountdown(status) {
+      const el = document.getElementById("learnCountdown");
+      if (status.learningActive) {
+        el.textContent = `Learn ${status.learningSecondsRemaining || 0}s`;
+      } else if (status.learningCandidateReady) {
+        el.textContent = "Remote captured";
+      } else {
+        el.textContent = "Learn idle";
+      }
+    }
+
+    function renderBindCandidate(status, rfLast, config) {
+      const card = document.getElementById("bindCandidateCard");
+      const info = document.getElementById("bindCandidateInfo");
+      const actions = document.getElementById("bindActionRow");
+      const form = document.getElementById("bindRemoteForm");
+
+      if (!status.learningActive && !status.learningCandidateReady) {
+        card.classList.remove("hidden");
+        info.innerHTML = [
+          "<div><strong>Window:</strong> idle</div>",
+          "<div>Press Start 20s Learn Window, then press a decoded EV1527 remote. Save Remote will appear here.</div>"
+        ].join("");
+        actions.classList.add("hidden");
+        form.classList.add("hidden");
+        bindFormVisible = false;
+        activeCandidateKey = "";
+        return;
+      }
+
+      card.classList.remove("hidden");
+      const seconds = status.learningSecondsRemaining ?? 0;
+      const lines = [status.learningActive
+        ? `<div><strong>Window:</strong> ${seconds}s remaining</div>`
+        : `<div><strong>Window:</strong> captured and locked for binding</div>`];
+      const candidateReady = !!status.learningCandidateReady;
+
+      if (!candidateReady) {
+        lines.push("<div>Press the remote button now. When a decoded remote is received, Save Remote will appear here.</div>");
+        info.innerHTML = lines.join("");
+        actions.classList.add("hidden");
+        form.classList.add("hidden");
+        bindFormVisible = false;
+        activeCandidateKey = "";
+        return;
+      }
+
+      const candidateKey = [
+        status.learningCandidateRemoteIdHex || "",
+        status.learningCandidateRawCodeHex || "",
+        status.learningCandidateButtonCode ?? "",
+        status.learningCandidateBitLength ?? ""
+      ].join("|");
+      if (candidateKey !== activeCandidateKey) {
+        bindFormVisible = false;
+        markFormDirty("bindRemoteForm", false);
+        form.reset();
+        activeCandidateKey = candidateKey;
+      }
+
+      ensureBindFormDefaults(config, status);
+      lines.push(`<div><strong>Remote ID:</strong> ${status.learningCandidateRemoteIdHex || "-"}</div>`);
+      lines.push(`<div><strong>Raw Code:</strong> ${status.learningCandidateRawCodeHex || "-"}</div>`);
+      lines.push(`<div><strong>Button:</strong> ${status.learningCandidateButtonCode ?? "-"} | <strong>Bits:</strong> ${status.learningCandidateBitLength ?? "-"}</div>`);
+      info.innerHTML = lines.join("");
+      actions.classList.remove("hidden");
+      form.classList.toggle("hidden", !bindFormVisible);
+    }
+
+    function renderRfQuick(status) {
+      const target = document.getElementById("rfQuick");
+      if (!status.lastRfSeen) {
+        target.innerHTML = "<div>No RF signal captured yet.</div>";
+        return;
+      }
+
+      const remoteName = status.lastRfRemoteName || "-";
+      const remoteSlot = status.lastRfRemoteSlot ? `Slot ${status.lastRfRemoteSlot}` : "Unlearned";
+      const ageSeconds = Math.max(0, Math.round((status.lastRfAgeMs || 0) / 100) / 10);
+
+      if (!deviceFeatures.rfDiagnosticsEnabled) {
+        target.innerHTML = [
+          `<div><strong>Status:</strong> ${status.lastRfMessage || status.lastRfState || "-"}</div>`,
+          `<div><strong>Remote ID:</strong> ${status.lastRfRemoteIdHex || "-"}</div>`,
+          `<div><strong>Raw Code:</strong> ${status.lastRfRawCodeHex || "-"}</div>`,
+          `<div><strong>Button:</strong> ${status.lastRfButtonCode ?? "-"} | <strong>Bits:</strong> ${status.lastRfBitLength ?? "-"}</div>`,
+          `<div><strong>Remote:</strong> ${remoteName} | <strong>${remoteSlot}</strong></div>`,
+          `<div><strong>Type:</strong> ${status.lastRfRemoteType || "-"} | <strong>Bed:</strong> ${status.lastRfBedId || "-"}</div>`,
+          `<div><strong>Seen:</strong> ${ageSeconds}s ago</div>`
+        ].join("");
+        return;
+      }
+
+      target.innerHTML = [
+        `<div><strong>Status:</strong> ${status.lastRfMessage || status.lastRfState || "-"}</div>`,
+        `<div><strong>Protocol:</strong> ${status.lastRfProtocol || "-"} | <strong>Decode:</strong> ${status.lastRfDecodeStatusName || "-"}</div>`,
+        `<div><strong>Remote ID:</strong> ${status.lastRfRemoteIdHex || "-"}</div>`,
+        `<div><strong>Raw Code:</strong> ${status.lastRfRawCodeHex || "-"}</div>`,
+        `<div><strong>Button:</strong> ${status.lastRfButtonCode ?? "-"} | <strong>Bits:</strong> ${status.lastRfBitLength ?? "-"}</div>`,
+        `<div><strong>Match Count:</strong> ${status.lastRfMatchCount ?? "-"} | <strong>Pulse:</strong> ${status.lastRfPulseLengthUs ?? "-"} us</div>`,
+        `<div><strong>Remote:</strong> ${remoteName} | <strong>${remoteSlot}</strong></div>`,
+        `<div><strong>Type:</strong> ${status.lastRfRemoteType || "-"} | <strong>Bed:</strong> ${status.lastRfBedId || "-"}</div>`,
+        `<div><strong>Seen:</strong> ${ageSeconds}s ago</div>`
+      ].join("");
+    }
+
+    function renderRfRaw(rf) {
+      const target = document.getElementById("rfRaw");
+      if (!deviceFeatures.rfDiagnosticsEnabled) {
+        target.textContent = "Raw RF diagnostics are disabled in this production build.";
+        return;
+      }
+      if (!rf || !rf.seen) {
+        target.textContent = "No raw frame captured yet.";
+        return;
+      }
+
+      const pulses = Array.isArray(rf.pulses) ? rf.pulses.join(", ") : "-";
+      target.textContent = [
+        `State: ${rf.message || rf.state || "-"}`,
+        `Protocol: ${rf.protocol || "-"} | Decode: ${rf.decodeStatusName || "-"}`,
+        `Remote ID: ${rf.remoteIdHex || "-"}`,
+        `Raw Code: ${rf.rawCodeHex || "-"}`,
+        `Pulse Count: ${rf.pulseCount ?? "-"} | Started High: ${rf.startedHigh ? "yes" : "no"}`,
+        `Shortest Pulse: ${rf.shortestPulseUs ?? "-"} us | Base Pulse: ${rf.pulseLengthUs ?? "-"} us`,
+        `Button: ${rf.buttonCode ?? "-"} | Bits: ${rf.bitLength ?? "-"} | Match Count: ${rf.matchCount ?? "-"}`,
+        `Remote: ${rf.remoteName || "-"} | Slot: ${rf.remoteSlot || "-"} | Type: ${rf.remoteType || "-"}`,
+        `Site/Ward/Room/Bed: ${rf.siteId || "-"} / ${rf.wardId || "-"} / ${rf.roomId || "-"} / ${rf.bedId || "-"}`,
+        `Signature: ${rf.signature || "-"}`,
+        `Age: ${Math.max(0, Math.round((rf.ageMs || 0) / 100) / 10)}s`,
+        `Pulses (us):`,
+        pulses
+      ].join("\n");
+    }
+
+    async function refresh() {
+      const device = await request("/api/v1/device");
+      deviceFeatures.rfDiagnosticsEnabled = !!device.rfDiagnosticsEnabled;
+      deviceFeatures.rfProfileProvisioningEnabled =
+        !!device.rfProfileProvisioningEnabled;
+      document.getElementById("rfRawCard").classList.toggle(
+        "hidden",
+        !deviceFeatures.rfDiagnosticsEnabled
+      );
+      document.getElementById("rfProfilesSection").classList.toggle(
+        "hidden",
+        !deviceFeatures.rfProfileProvisioningEnabled
+      );
+
+      const [status, rfLast, rfProfiles, config, remotes, calls, callHistory, provisioning, ota] = await Promise.all([
+        request("/api/v1/status"),
+        request("/api/v1/rf/last"),
+        deviceFeatures.rfProfileProvisioningEnabled
+          ? request("/api/v1/rf/profiles")
+          : Promise.resolve({ profiles: [] }),
+        request("/api/v1/config"),
+        request("/api/v1/remotes"),
+        request("/api/v1/calls/active"),
+        request("/api/v1/calls/history"),
+        request("/api/v1/provisioning/info"),
+        request("/api/v1/ota/status")
+      ]);
+
+      document.getElementById("deviceLine").textContent =
+        `${device.deviceId} | ${device.hardwareRevision} | ${device.firmwareVersion} | ${device.buildChannel || "standard"}`;
+
+      const statusRows = [
+        ["Host Name", device.hostName || "-"],
+        ["Build", device.buildChannel || "-"],
+        ["AP SSID", status.apSsid || "-"],
+        ["Station SSID", status.stationSsid || "-"],
+        ["Wi-Fi", status.wifiConnected ? "Connected" : "Offline"],
+        ["MQTT", status.mqttConnected ? "Connected" : "Disconnected"],
+        ["ESP-NOW", status.espNowReady ? "Ready" : (status.espNowEnabled ? "Init pending" : "Disabled")],
+        ["ESP-NOW Peer", status.espNowPeerMac || "-"],
+        ["BLE", status.bleProvisioningActive ? "Advertising" : "Inactive"],
+        ["OTA Phase", ota.phase || status.otaPhase || "idle"],
+        ["OTA Message", ota.message || status.otaMessage || "-"],
+        ["ESP-NOW Tx", `${status.espNowSent ?? 0} ok / ${status.espNowFailed ?? 0} fail`],
+        ["Paired Remotes", status.pairedRemotes ?? 0],
+        ["Attended History", status.attendedHistory ?? 0],
+        ["Active Calls", status.activeCalls ?? 0]
+      ];
+      if (deviceFeatures.rfProfileProvisioningEnabled) {
+        statusRows.splice(statusRows.length - 2, 0, ["Saved RF Profiles", status.savedRfProfiles ?? 0]);
+      }
+      document.getElementById("status").innerHTML =
+        statusRows.map(([k, v]) => `<div class="stat"><strong>${k}</strong><span>${v}</span></div>`).join("");
+
+      document.getElementById("provisioning").innerHTML = [
+        ["PID", provisioning.pid || "-"],
+        ["AP SSID", provisioning.apSsid || "-"],
+        ["BLE Name", provisioning.bleName || "-"],
+        ["BLE Mode", provisioning.bleMode || "-"],
+        ["mDNS", provisioning.mdnsService || "-"],
+        ["LAN Config", provisioning.configEndpoint || "-"],
+        ["Methods", (provisioning.methods || []).join(", ") || "-"],
+        ["Ready", provisioning.provisioningReady ? "Yes" : "No"]
+      ].map(([k, v]) => `<div class="stat"><strong>${k}</strong><span>${v}</span></div>`).join("");
+      renderRfQuick(status);
+      renderRfRaw(rfLast);
+
+      setLearnCountdown(status);
+      renderBindCandidate(status, rfLast, config);
+
+      if (!isFormBusy("configForm")) {
+        fillForm(document.getElementById("configForm"), config);
+      }
+      if (!isFormBusy("rfProfileForm")) {
+        fillDefaultsIfEmpty(document.getElementById("rfProfileForm"), config, ["siteId", "wardId", "roomId"]);
+      }
+      if (document.activeElement !== document.getElementById("otaUrl")) {
+        document.getElementById("otaUrl").value = config.otaUrl || "";
+      }
+
+      const remoteList = document.getElementById("remotes");
+      remoteList.innerHTML = "";
+      (remotes.remotes || []).forEach(remote => {
+        remoteList.appendChild(card(
+          `<strong>${remote.name || "Unnamed Remote"}</strong>` +
+          `<p>Slot ${remote.slot} | ${remote.typeName || remoteTypeLabel(remote.type)} | Bed ${remote.bedId || "-"}</p>` +
+          `<p>${remote.siteId || "-"} / ${remote.wardId || "-"} / ${remote.roomId || "-"}</p>` +
+          `<p>Raw ${remote.rawCode ?? "-"} | Lifetime presses ${remote.pressCountLifetime ?? 0}</p>`
+        ));
+      });
+
+      const rfProfileList = document.getElementById("rfProfiles");
+      rfProfileList.innerHTML = "";
+      (rfProfiles.profiles || []).forEach(profile => {
+        rfProfileList.appendChild(card(
+          `<strong>Profile ${profile.slot}: ${profile.name || "Unnamed"}</strong>` +
+          `<p>Acts as remote slot ${profile.syntheticRemoteSlot || "-"} | ${profile.enabled ? "Enabled" : "Disabled"}</p>` +
+          `<p>${remoteTypeLabel(profile.remoteButtonType)} | Bed ${profile.bedId || "-"} | ${profile.siteId || "-"} / ${profile.wardId || "-"} / ${profile.roomId || "-"}</p>` +
+          `<p>${profile.kind || "-"} | ${profile.protocol || "-"} | ${profile.decodeStatus || "-"}</p>` +
+          `<p>Raw ${profile.rawCodeHex || "-"} | ID ${profile.remoteIdHex || "-"} | Button ${profile.buttonCode ?? "-"}</p>` +
+          `<p>Bits ${profile.bitLength ?? "-"} | Base ${profile.pulseLengthUs ?? "-"} us | Pulses ${profile.pulseCount ?? "-"}</p>` +
+          `<p>Signature ${profile.signature || "-"}</p>` +
+          `<p>${profile.notes || ""}</p>`
+        ));
+      });
+
+      const callList = document.getElementById("calls");
+      callList.innerHTML = "";
+      (calls.calls || []).forEach(call => {
+        const item = card(
+          `<strong>${call.remoteName || "Unnamed Remote"}</strong>` +
+          `<p>Last pressed ${formatAgeMs(call.lastPressedAgeMs)} | Status ${callStatusLabel(call.statusName)}</p>` +
+          `<p>Type ${remoteTypeLabel(call.buttonType)} | Bed ${call.bedId || "-"} | Presses ${call.pressCount}</p>` +
+          `<p>Call ${call.callId} | Slot ${call.remoteSlot}</p>`
+        );
+        const button = document.createElement("button");
+        button.textContent = "Nurse Attended";
+        button.onclick = async () => {
+          await request("/api/v1/calls/attend", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ callId: call.callId })
+          });
+          refresh();
+        };
+        item.appendChild(button);
+        callList.appendChild(item);
+      });
+
+      const attendedList = document.getElementById("attendedHistory");
+      attendedList.innerHTML = "";
+      (callHistory.history || []).forEach(entry => {
+        attendedList.appendChild(card(
+          `<strong>${entry.remoteName || "Unnamed Remote"}</strong>` +
+          `<p>Pressed first ${formatUptimeMs(entry.firstPressedAtMs)} | Attended ${formatUptimeMs(entry.attendedAtMs)}</p>` +
+          `<p>Response ${formatDurationMs(entry.responseDurationMs)} | Last press ${formatUptimeMs(entry.lastPressedAtMs)}</p>` +
+          `<p>Type ${remoteTypeLabel(entry.buttonType)} | Bed ${entry.bedId || "-"} | Presses ${entry.pressCount ?? 0}</p>` +
+          `<p>Call ${entry.callId} | Slot ${entry.remoteSlot}</p>`
+        ));
+      });
+    }
+
+    document.getElementById("refreshBtn").onclick = () => refresh();
+
+    document.getElementById("learnBtn").onclick = async () => {
+      try {
+        await request("/api/v1/remotes/learn/start", { method: "POST" });
+        setMessage("bindRemoteMessage", "Learning window started for 20 seconds.", true);
+        bindFormVisible = false;
+        activeCandidateKey = "";
+        refresh();
+      } catch (error) {
+        setMessage("bindRemoteMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("showBindFormBtn").onclick = async event => {
+      event.preventDefault();
+      try {
+        await request("/api/v1/remotes/learn/freeze", { method: "POST" });
+        bindFormVisible = true;
+        document.getElementById("bindRemoteForm").classList.remove("hidden");
+        setMessage("bindRemoteMessage", "Remote captured. Fill details and press Bind Remote.", true);
+        refresh();
+      } catch (error) {
+        setMessage("bindRemoteMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("configForm").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const payload = Object.fromEntries(form.entries());
+      payload.mqttEnabled = Number(payload.mqttEnabled);
+      payload.mqttPort = Number(payload.mqttPort || 1883);
+      payload.espNowEnabled = Number(payload.espNowEnabled);
+      payload.espNowBroadcast = Number(payload.espNowBroadcast);
+      payload.espNowChannel = Number(payload.espNowChannel || 0);
+      payload.bleProvisioningEnabled = Number(payload.bleProvisioningEnabled);
+      try {
+        await request("/api/v1/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        markFormDirty("configForm", false);
+        setMessage("configMessage", "Receiver configuration saved.", true);
+        refresh();
+      } catch (error) {
+        setMessage("configMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("queueOtaBtn").onclick = async () => {
+      try {
+        await request("/api/v1/ota/cloud", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: document.getElementById("otaUrl").value.trim(),
+            version: document.getElementById("otaVersion").value.trim(),
+            checksum: document.getElementById("otaChecksum").value.trim()
+          })
+        });
+        setMessage("otaMessage", "Cloud OTA queued.", true);
+        refresh();
+      } catch (error) {
+        setMessage("otaMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("uploadBtn").onclick = async () => {
+      const file = document.getElementById("firmwareFile").files[0];
+      if (!file) {
+        setMessage("otaMessage", "Select a .bin file first.", false);
+        return;
+      }
+      const form = new FormData();
+      form.append("firmware", file);
+      try {
+        const response = await fetch("/update", { method: "POST", body: form });
+        const text = await response.text();
+        if (!response.ok) throw new Error(text || "Upload failed");
+        setMessage("otaMessage", text, true);
+      } catch (error) {
+        setMessage("otaMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("bindRemoteForm").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const payload = Object.fromEntries(form.entries());
+      payload.type = Number(payload.type);
+      try {
+        await request("/api/v1/remotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        markFormDirty("bindRemoteForm", false);
+        bindFormVisible = false;
+        document.getElementById("bindRemoteForm").reset();
+        document.getElementById("bindRemoteForm").classList.add("hidden");
+        setMessage("bindRemoteMessage", "Remote bound successfully.", true);
+        refresh();
+      } catch (error) {
+        setMessage("bindRemoteMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("rfProfileForm").onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const payload = Object.fromEntries(form.entries());
+      payload.type = Number(payload.type);
+      payload.enabled = true;
+      try {
+        await request("/api/v1/rf/profiles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        markFormDirty("rfProfileForm", false);
+        setMessage("rfProfileMessage", "RF profile saved. Future matching signals will act like this remote.", true);
+        refresh();
+      } catch (error) {
+        setMessage("rfProfileMessage", error.message, false);
+      }
+    };
+
+    wireFormState("configForm");
+    wireFormState("bindRemoteForm");
+    wireFormState("rfProfileForm");
+    refresh();
+    setInterval(refresh, 2500);
+  </script>
+</body>
+</html>

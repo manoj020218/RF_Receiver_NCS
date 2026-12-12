@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+**/.history/
+*.lck
+firmware/*.log
+releases/**/*.bin

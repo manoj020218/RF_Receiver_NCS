@@ -1,0 +1,1651 @@
+## Codex Prompt — Jenix ONE Smart RF Nurse Calling Receiver Firmware
+
+Develop a **production-grade firmware** for an **ESP32-C3 Super Mini** based smart RF receiver using the **SRX882 433.92 MHz superheterodyne receiver module**.
+
+This product will be part of the **Jenix ONE IoT platform** and must operate as a reliable nurse-calling and configurable RF-event receiver for at least a **10-year product lifecycle**.
+
+Do not create a demonstration project. Build maintainable, modular, testable, upgradeable commercial firmware.
+
+---
+
+# 1. Product identity
+
+Use the following product identity unless an existing Jenix ONE PID registry already defines a conflicting value.
+
+```text
+Product Name: Jenix Smart RF Nurse Call Receiver
+Short Name: Smart RF Nurse Receiver
+Product Line: Jenix ONE Healthcare
+Category: Nurse Calling / RF Receiver
+PID: PD-RFNC-01
+Firmware Profile: JNX-RFNC-C3-01
+Hardware Revision: HW-RFNC-C3-SRX882-R1
+Default Device Prefix: JNX-RFNC
+Manufacturer: Jenix India
+```
+
+All identity constants must be stored in one dedicated configuration file.
+
+The device must expose:
+
+```text
+productName
+productShortName
+pid
+firmwareProfile
+hardwareRevision
+firmwareVersion
+buildDate
+chipModel
+chipRevision
+flashSize
+deviceId
+macAddress
+```
+
+Do not hard-code identity strings throughout the source code.
+
+---
+
+# 2. Hardware platform
+
+Target hardware:
+
+```text
+MCU: ESP32-C3 Super Mini
+RF Receiver: SRX882 433.92 MHz
+RF Protocol: EV1527-compatible ASK/OOK fixed-code devices
+Supply: Stable 3.3V for ESP32-C3 and SRX882
+```
+
+Recommended configurable pin defaults:
+
+```text
+SRX882_DATA_GPIO = configurable free GPIO
+SRX882_CS_GPIO   = configurable free GPIO
+STATUS_LED_GPIO = configurable
+BUZZER_GPIO     = optional, configurable
+FACTORY_RESET_GPIO = optional
+```
+
+The exact pins must be defined in a board profile file and must not be spread across application files.
+
+SRX882 behaviour:
+
+```text
+CS HIGH = receiver active
+CS LOW  = receiver sleep
+```
+
+For an always-on nurse-call receiver, keep SRX882 active during normal operation.
+
+The firmware must support future alternative RF receiver modules through a receiver abstraction layer.
+
+---
+
+# 3. Mandatory coding rules
+
+These rules are strict:
+
+1. No source code file may exceed **200 lines**.
+2. Split large functionality into small modules.
+3. No monolithic `main.cpp`.
+4. No UI HTML, JavaScript or CSS embedded as one huge string.
+5. Store Web UI assets in LittleFS.
+6. Use dependency injection or clearly separated interfaces where practical.
+7. Hardware drivers must not directly publish MQTT.
+8. MQTT handlers must not directly manipulate storage internals.
+9. Avoid global mutable state.
+10. Use typed enums and structs instead of magic numbers.
+11. Validate every externally received JSON payload.
+12. Use bounded buffers and safe string handling.
+13. Avoid uncontrolled dynamic memory allocation in high-frequency paths.
+14. No blocking delays in the main loop.
+15. All long-running operations must use state machines, timers or FreeRTOS tasks.
+16. Add unit tests for all important logic.
+17. Every completed phase must compile and pass tests before moving to the next phase.
+18. Do not mark the project complete until all stated requirements are implemented and tested.
+
+Use either:
+
+```text
+PlatformIO + Arduino framework
+```
+
+or:
+
+```text
+ESP-IDF
+```
+
+Prefer ESP-IDF if it materially improves long-term reliability. If Arduino is used, structure it with ESP-IDF-quality modularity.
+
+---
+
+# 4. Storage strategy
+
+Use both **NVS** and **LittleFS**.
+
+## NVS
+
+Use NVS for:
+
+```text
+device identity
+Wi-Fi credentials
+MQTT credentials
+provisioning state
+remote mappings
+remote count
+call state recovery
+configuration revision
+OTA state
+last successful boot version
+crash counters
+watchdog counters
+factory settings
+```
+
+## LittleFS
+
+Use LittleFS for:
+
+```text
+Web UI assets
+optional event cache
+local logs
+diagnostic exports
+configuration backup
+OTA staging metadata
+```
+
+Use storage versioning and migrations.
+
+Example:
+
+```text
+storageSchemaVersion: 1
+```
+
+Future firmware must be able to migrate old configuration safely.
+
+Use checksums or integrity validation for important stored structures.
+
+---
+
+# 5. Device identity and local hostnames
+
+Generate a unique Device ID using the ESP32 MAC address.
+
+Example:
+
+```text
+JNX-RFNC-A1B2
+```
+
+Default AP SSID:
+
+```text
+JNX-RFNC-A1B2
+```
+
+BLE provisioning name:
+
+```text
+JNX-RFNC-A1B2
+```
+
+Local mDNS hostname:
+
+```text
+jnx-rfnc-a1b2.local
+```
+
+The hostname must remain stable across reboots.
+
+The same Web UI must be accessible:
+
+```text
+http://192.168.4.1
+```
+
+while in AP mode, and:
+
+```text
+http://jnx-rfnc-a1b2.local
+```
+
+when connected to a local Wi-Fi router.
+
+The local Web UI must remain available over the LAN even when there is no internet connection.
+
+Do not make local operation dependent on:
+
+```text
+MQTT
+VPS
+DNS
+cloud authentication
+internet
+```
+
+---
+
+# 6. Connectivity modes
+
+The firmware must support:
+
+## AP mode
+
+Used for first-time setup and recovery.
+
+Requirements:
+
+```text
+AP starts automatically if Wi-Fi is not configured
+AP starts if station connection fails repeatedly
+AP can also be manually enabled
+local Web UI remains available
+configurable AP password
+secure default password generated per device or printed during manufacturing
+```
+
+Do not use an open AP in the final commercial design.
+
+## Station mode
+
+Connect to local Wi-Fi router.
+
+Requirements:
+
+```text
+automatic reconnect
+backoff strategy
+credential validation
+connection health monitoring
+local Web UI over mDNS
+local Web UI over device LAN IP
+operation continues without internet
+```
+
+## BLE provisioning
+
+Provide BLE provisioning for:
+
+```text
+Wi-Fi SSID
+Wi-Fi password
+device display name
+site code
+ward code
+room code
+MQTT bootstrap information if required
+```
+
+BLE provisioning must be disabled or time-limited after successful commissioning, but must be re-enableable from local Web UI or factory reset.
+
+## ESP-NOW
+
+Add ESP-NOW support for communication with nearby Jenix ONE devices.
+
+The device must be able to broadcast or transmit:
+
+```text
+call activated
+call repeated
+call attended
+call cleared
+remote added
+remote deleted
+device online
+device health
+```
+
+Design ESP-NOW as a transport adapter so the same event model can be sent through MQTT and ESP-NOW.
+
+Use versioned ESP-NOW packets with:
+
+```text
+protocolVersion
+deviceId
+eventType
+sequenceNumber
+timestamp or uptime
+payload
+CRC
+```
+
+---
+
+# 7. RF decoding
+
+Implement a robust EV1527-compatible decoder for the SRX882 raw data output.
+
+Do not depend only on one third-party library without a test abstraction.
+
+The decoder must extract:
+
+```text
+rawCode
+address or remoteId
+buttonCode
+bitLength
+protocol
+pulseLength
+repeatCount
+RSSI if available in future hardware
+```
+
+Requirements:
+
+1. Require multiple matching frames before accepting an RF event.
+2. Reject malformed timing.
+3. Ignore unstable or partial frames.
+4. Debounce repeated RF packets from one physical button press.
+5. Distinguish a new physical press from protocol-level repeat frames.
+6. Support unknown RF devices during learning mode.
+7. Ignore unknown devices during normal mode.
+8. Detect and reject duplicate mapping.
+9. Maintain RF diagnostics counters.
+10. Support configurable tolerance for different EV1527 remote batches.
+
+Recommended initial validation:
+
+```text
+minimum matching frames: 3
+validation window: 800 ms
+physical press debounce: configurable
+```
+
+Do not make these values permanently fixed. Store them in advanced settings.
+
+---
+
+# 8. Remote capacity
+
+Allow a maximum of:
+
+```text
+20 paired RF remotes
+```
+
+This is a product limit, not a memory limitation.
+
+Each remote record must contain:
+
+```json
+{
+  "slot": 1,
+  "remoteId": "0xABCDE",
+  "buttonCode": 1,
+  "rawCode": "0xABCDE1",
+  "name": "Bed 12 SOS",
+  "type": "SOS",
+  "siteId": "SITE-01",
+  "wardId": "WARD-A",
+  "roomId": "ROOM-12",
+  "bedId": "BED-12",
+  "enabled": true,
+  "createdAt": 0,
+  "updatedAt": 0,
+  "lastSeenAt": 0,
+  "pressCountLifetime": 0
+}
+```
+
+Exact timestamps may be assigned locally when time is synchronized.
+
+If local time is unavailable, store monotonic uptime plus an unsynchronized flag and let the VPS assign authoritative timestamps.
+
+---
+
+# 9. Supported RF button types
+
+When adding a remote, the user must map it to one of these initial types:
+
+```text
+SOS
+NURSE_CALL
+SERVICE_CALL
+FOOD
+WATER
+TOILET_ASSISTANCE
+HOUSEKEEPING
+CUSTOM
+```
+
+The first meaningful emergency-type RF input should be presented in the UI as:
+
+```text
+Nurse Calling
+```
+
+Keep the internal type explicit, such as `SOS` or `NURSE_CALL`.
+
+Support future button types without changing core RF logic.
+
+Use an enum plus metadata mapping:
+
+```text
+display name
+icon
+priority
+default sound
+default colour
+telemetry code
+```
+
+Do not hard-code display behaviour throughout the code.
+
+---
+
+# 10. Remote learning from Web UI
+
+Do not require a physical Learn button.
+
+The Web UI must provide:
+
+```text
+Add RF Remote
+```
+
+When pressed:
+
+1. Confirm fewer than 20 remotes are paired.
+2. Open a **10-second learning window**.
+3. Show a visible countdown.
+4. Ask the user to press the RF button.
+5. Receive and validate repeated matching RF frames.
+6. Detect remote ID and button code.
+7. Check for duplicates.
+8. If already mapped, show the existing mapping.
+9. Do not create another entry.
+10. If new, ask the user to assign:
+
+* remote name
+* call type
+* site
+* ward
+* room
+* bed
+
+11. Save atomically.
+12. Publish `remote.added` telemetry.
+13. Close learning mode.
+
+Possible results:
+
+```text
+Remote added successfully
+Remote already registered
+Remote capacity full
+No RF signal received
+Invalid RF signal
+Multiple conflicting signals detected
+Storage error
+```
+
+During learning mode, if multiple different remotes are detected, do not select one silently. Abort and ask the user to retry.
+
+Provide Web UI features for:
+
+```text
+list paired remotes
+edit mapping
+enable or disable
+delete
+identify/test
+view last seen
+view total press count
+export mapping
+import mapping with validation
+```
+
+Remote deletion must require confirmation.
+
+---
+
+# 11. Nurse call state machine
+
+Create a formal call-state machine.
+
+Initial states:
+
+```text
+IDLE
+ACTIVE_UNATTENDED
+ATTENDED
+CLEARED
+RECOVERED_AFTER_REBOOT
+```
+
+Recommended main flow:
+
+```text
+IDLE
+  -> RF button pressed
+ACTIVE_UNATTENDED
+  -> Nurse presses "Nurse Attended" in Web UI
+ATTENDED
+  -> call automatically or manually completes
+CLEARED
+  -> bed becomes free
+IDLE
+```
+
+However, the required user behaviour is:
+
+* The RF call starts when the paired RF button is pressed.
+* The call must not disappear automatically.
+* The call is cancelled only by the Web UI action:
+
+  ```text
+  Nurse Attended
+  ```
+* Once attended, the bed must be freed for the next nurse call.
+
+Model the attended action as an atomic operation that:
+
+```text
+records attended timestamp
+calculates response duration
+closes the active call
+publishes attended event
+marks the bed available
+returns state to IDLE
+```
+
+Keep the final historical event in logs even after the live state returns to IDLE.
+
+---
+
+# 12. Repeated button press behaviour
+
+If the same RF button is pressed again while its previous call is still unattended:
+
+* Do not create multiple active calls for the same bed and button.
+* Increment the press counter.
+* Update the last-press timestamp.
+* Publish a repeated-call event.
+
+Example:
+
+```text
+Bed 12 Nurse Calling
+Pressed 4 times
+First press: 14:20:05
+Last press: 14:22:41
+Still unattended
+```
+
+Store for each active call:
+
+```json
+{
+  "callId": "generated-unique-id",
+  "remoteSlot": 7,
+  "remoteId": "0xABCDE",
+  "buttonType": "SOS",
+  "status": "ACTIVE_UNATTENDED",
+  "firstPressedAt": 0,
+  "lastPressedAt": 0,
+  "pressCount": 4,
+  "attendedAt": null,
+  "responseDurationMs": null,
+  "timeSource": "NTP_OR_VPS_OR_UPTIME",
+  "syncPending": false
+}
+```
+
+If the button is pressed after the previous call was attended and freed, create a new Call ID and a new call lifecycle.
+
+---
+
+# 13. Multiple beds and active calls
+
+The device supports up to 20 remotes, so several beds may have active calls simultaneously.
+
+Do not use one global call state.
+
+Maintain one active call state per paired remote or per logical bed/button mapping.
+
+The dashboard must show all active calls ordered by:
+
+1. priority
+2. first-press time
+3. repeat count
+
+Emergency types must appear above non-emergency service types.
+
+---
+
+# 14. Web UI
+
+Build a modern responsive local Web UI suitable for mobile, tablet and desktop.
+
+Use lightweight assets suitable for ESP32 LittleFS.
+
+Do not use an unnecessarily large frontend framework if it harms flash size or performance.
+
+Required pages:
+
+## Dashboard
+
+Show:
+
+```text
+device online status
+Wi-Fi status
+internet status
+MQTT status
+VPS status
+ESP-NOW status
+RF receiver status
+current date and time
+uptime
+active calls
+unattended call count
+total paired remotes
+RF press activity
+```
+
+Each active call card must show:
+
+```text
+call type
+bed
+room
+ward
+first press time
+last press time
+number of button presses
+elapsed unattended duration
+priority
+Nurse Attended button
+```
+
+## RF Remotes
+
+Features:
+
+```text
+Add Remote
+10-second countdown
+list all 20 slots
+edit
+delete
+enable or disable
+test identification
+mapping details
+last seen
+lifetime count
+```
+
+## Call History
+
+Show recent local call events:
+
+```text
+first pressed
+last pressed
+press count
+attended time
+response duration
+call type
+bed
+room
+remote ID
+sync status
+```
+
+## Network
+
+Show:
+
+```text
+AP settings
+Wi-Fi station settings
+IP address
+mDNS hostname
+RSSI
+gateway
+DNS
+internet status
+MQTT status
+reconnect controls
+BLE provisioning controls
+```
+
+## Jenix ONE / MQTT
+
+Show:
+
+```text
+platform registration
+tenant or organisation
+site ID
+ward ID
+broker host
+broker port
+TLS status
+device certificate status
+last publish
+last acknowledgement
+offline queue size
+```
+
+Secrets must never be shown in plain text.
+
+## OTA
+
+Support:
+
+```text
+local firmware file upload
+firmware validation
+progress
+version comparison
+safe reboot
+rollback status
+VPS OTA status
+```
+
+## Diagnostics
+
+Show:
+
+```text
+firmware version
+hardware version
+reset reason
+watchdog resets
+brownouts
+heap
+minimum heap
+RF valid frames
+RF invalid frames
+duplicate frames
+unknown remotes
+MQTT reconnects
+Wi-Fi reconnects
+offline events queued
+last error
+download diagnostic report
+```
+
+## Settings
+
+Support:
+
+```text
+device name
+timezone
+NTP servers
+RF tolerance
+minimum repeat frames
+learning duration
+debounce
+event retention
+factory reset
+restart
+configuration backup
+configuration restore
+```
+
+---
+
+# 15. Authentication and security
+
+The local Web UI must require authentication after first setup.
+
+Requirements:
+
+```text
+first-boot admin password creation
+secure password hashing
+session timeout
+CSRF protection where applicable
+rate limiting
+login attempt lockout
+no plaintext password storage
+```
+
+Use HTTPS locally only if practical on ESP32-C3 without making the product unreliable. At minimum, provide a clear architecture for future HTTPS.
+
+Do not expose MQTT passwords or device secrets in UI responses or logs.
+
+Use TLS for MQTT VPS connectivity.
+
+Prefer device-specific credentials:
+
+```text
+device certificate
+device private key
+or per-device username/password
+```
+
+Never use one shared production password for all devices.
+
+---
+
+# 16. MQTT and Jenix ONE VPS integration
+
+Implement a structured MQTT client for the Jenix ONE platform.
+
+Use a versioned topic namespace.
+
+Recommended format:
+
+```text
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/telemetry
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/event
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/state
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/command
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/command/ack
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/ota
+jenixone/v1/{tenantId}/{siteId}/{pid}/{deviceId}/config
+```
+
+Use retained state only where appropriate.
+
+Do not retain transient RF press events.
+
+Use QoS appropriately:
+
+```text
+telemetry: QoS 0 or 1
+critical call event: QoS 1
+attended event: QoS 1
+configuration command: QoS 1
+OTA command: QoS 1
+```
+
+Provide Last Will and Testament:
+
+```json
+{
+  "online": false,
+  "reason": "connection_lost"
+}
+```
+
+On connection publish:
+
+```json
+{
+  "online": true,
+  "bootId": "...",
+  "firmwareVersion": "...",
+  "timestamp": 0
+}
+```
+
+---
+
+# 17. Required telemetry and event messages
+
+Publish every meaningful event to the VPS.
+
+## RF button pressed
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "uuid-or-device-sequence",
+  "eventType": "call.pressed",
+  "deviceId": "JNX-RFNC-A1B2",
+  "pid": "PD-RFNC-01",
+  "callId": "CALL-...",
+  "remoteId": "0xABCDE",
+  "remoteSlot": 7,
+  "buttonType": "SOS",
+  "displayType": "Nurse Calling",
+  "siteId": "SITE-01",
+  "wardId": "WARD-A",
+  "roomId": "ROOM-12",
+  "bedId": "BED-12",
+  "pressCount": 1,
+  "deviceTimestamp": 0,
+  "uptimeMs": 0,
+  "sequenceNumber": 0,
+  "timeSynchronized": true
+}
+```
+
+## Repeated press while unattended
+
+```json
+{
+  "eventType": "call.repeated",
+  "callId": "CALL-...",
+  "pressCount": 4,
+  "firstPressedAt": 0,
+  "lastPressedAt": 0
+}
+```
+
+## Nurse attended
+
+```json
+{
+  "eventType": "call.attended",
+  "callId": "CALL-...",
+  "firstPressedAt": 0,
+  "lastPressedAt": 0,
+  "attendedAt": 0,
+  "pressCount": 4,
+  "responseDurationMs": 156000,
+  "attendedFrom": "LOCAL_WEB_UI",
+  "attendedBy": "local-admin-or-user-id"
+}
+```
+
+## Remote added
+
+```json
+{
+  "eventType": "remote.added",
+  "remoteId": "0xABCDE",
+  "slot": 7,
+  "buttonType": "SOS",
+  "bedId": "BED-12"
+}
+```
+
+## Remote deleted
+
+```json
+{
+  "eventType": "remote.deleted",
+  "remoteId": "0xABCDE",
+  "slot": 7
+}
+```
+
+## Device health
+
+```json
+{
+  "eventType": "device.health",
+  "freeHeap": 0,
+  "minFreeHeap": 0,
+  "uptime": 0,
+  "wifiRssi": 0,
+  "mqttConnected": true,
+  "rfValidFrames": 0,
+  "rfInvalidFrames": 0,
+  "activeCalls": 0,
+  "offlineQueueDepth": 0
+}
+```
+
+---
+
+# 18. Authoritative timestamps
+
+The VPS should be able to add and preserve authoritative server time for every event.
+
+The device must send:
+
+```text
+device timestamp
+uptime
+boot ID
+sequence number
+time synchronization status
+```
+
+The VPS can then store:
+
+```text
+deviceReceivedAt
+serverReceivedAt
+authoritativeEventTime
+```
+
+Firmware must maintain ordering even if NTP is not available.
+
+Use:
+
+```text
+bootId + monotonic sequenceNumber
+```
+
+for guaranteed event ordering.
+
+After time synchronization becomes available, do not rewrite historical records incorrectly. Mark their original time source.
+
+---
+
+# 19. Offline-first event queue
+
+Nurse calling must continue if Wi-Fi, internet, MQTT or VPS is unavailable.
+
+Maintain a persistent offline event queue.
+
+Requirements:
+
+```text
+critical events stored before publish attempt
+FIFO ordering
+unique event ID
+retry with exponential backoff
+publish acknowledgement tracking
+deduplication support
+queue survives reboot
+bounded storage
+oldest non-critical telemetry dropped before critical call events
+critical call and attended events must never be silently discarded
+```
+
+Suggested event priority:
+
+```text
+Priority 1: call.pressed
+Priority 1: call.repeated
+Priority 1: call.attended
+Priority 2: remote.added/deleted
+Priority 3: configuration
+Priority 4: periodic health telemetry
+```
+
+If storage becomes critical, drop health telemetry first.
+
+---
+
+# 20. VPS commands
+
+Support versioned and authenticated commands:
+
+```text
+restart device
+request status
+update configuration
+enable or disable remote
+delete remote
+rename remote
+set mapping
+start RF learning mode
+cancel RF learning mode
+attend call
+trigger OTA
+rollback firmware
+request logs
+factory reset, protected and disabled by default
+```
+
+Every command must return an acknowledgement:
+
+```json
+{
+  "commandId": "...",
+  "accepted": true,
+  "status": "completed",
+  "errorCode": null,
+  "message": "..."
+}
+```
+
+Reject:
+
+```text
+expired commands
+duplicate command IDs
+commands for another device
+invalid schema versions
+unauthorized commands
+malformed payloads
+```
+
+---
+
+# 21. OTA requirements
+
+Support two OTA methods.
+
+## Local Web UI OTA
+
+The user must be able to browse and upload a firmware file locally.
+
+Requirements:
+
+```text
+version validation
+PID validation
+hardware revision validation
+file size validation
+hash validation
+signature validation
+upload progress
+safe partition update
+automatic reboot
+post-boot self-test
+rollback on failed boot
+```
+
+Do not accept firmware built for another PID or hardware revision.
+
+## VPS OTA
+
+The VPS can instruct the device to download a signed firmware package.
+
+Required OTA manifest fields:
+
+```json
+{
+  "schemaVersion": 1,
+  "pid": "PD-RFNC-01",
+  "hardwareRevision": "HW-RFNC-C3-SRX882-R1",
+  "firmwareVersion": "1.2.0",
+  "url": "...",
+  "sha256": "...",
+  "signature": "...",
+  "mandatory": false,
+  "minimumCurrentVersion": "1.0.0"
+}
+```
+
+Use signed firmware.
+
+Support:
+
+```text
+A/B OTA partitions
+rollback
+last-known-good version
+failed update counter
+download resume if feasible
+safe update only when power and storage are healthy
+```
+
+Do not destroy remote mappings during firmware updates.
+
+---
+
+# 22. Reboot and state recovery
+
+After unexpected reboot:
+
+* Remote mappings must remain intact.
+* Active unattended calls must be restored.
+* Press counters must remain intact.
+* The system must publish a recovery event after reconnecting.
+* The Web UI must show that the call survived a reboot.
+* Do not free a bed merely because the device restarted.
+
+Example:
+
+```json
+{
+  "eventType": "call.recovered_after_reboot",
+  "callId": "CALL-...",
+  "status": "ACTIVE_UNATTENDED",
+  "pressCount": 3
+}
+```
+
+Use atomic storage operations to prevent corrupted call state.
+
+---
+
+# 23. Reliability and watchdogs
+
+Implement:
+
+```text
+task watchdog
+RF task health monitor
+Wi-Fi health monitor
+MQTT health monitor
+Web server health monitor
+storage health monitor
+heap monitor
+brownout logging
+boot-loop detector
+safe mode
+```
+
+Do not reboot repeatedly without recording a cause.
+
+Safe mode must allow:
+
+```text
+local Web UI access
+configuration recovery
+firmware upload
+diagnostic export
+```
+
+The RF call receiver should remain operational whenever possible, even if cloud services fail.
+
+---
+
+# 24. Logging
+
+Create structured logs with levels:
+
+```text
+ERROR
+WARN
+INFO
+DEBUG
+TRACE
+```
+
+Production default:
+
+```text
+INFO
+```
+
+Do not log:
+
+```text
+Wi-Fi passwords
+MQTT passwords
+private keys
+session tokens
+```
+
+Maintain a bounded local ring log.
+
+Support download of a sanitized diagnostic report from the Web UI.
+
+---
+
+# 25. Suggested project structure
+
+Keep every file under 200 lines.
+
+```text
+src/
+  main.cpp
+
+  app/
+    AppController.cpp
+    AppController.h
+    BootManager.cpp
+    BootManager.h
+
+  board/
+    BoardConfig.h
+    PinConfig.h
+
+  identity/
+    ProductIdentity.cpp
+    ProductIdentity.h
+    DeviceIdentity.cpp
+    DeviceIdentity.h
+
+  rf/
+    RfReceiver.cpp
+    RfReceiver.h
+    Srx882Driver.cpp
+    Srx882Driver.h
+    Ev1527Decoder.cpp
+    Ev1527Decoder.h
+    RfFrameValidator.cpp
+    RfFrameValidator.h
+    RfLearnManager.cpp
+    RfLearnManager.h
+    RfTypes.h
+
+  remotes/
+    RemoteRepository.cpp
+    RemoteRepository.h
+    RemoteService.cpp
+    RemoteService.h
+    RemoteTypes.h
+    RemoteValidator.cpp
+    RemoteValidator.h
+
+  calls/
+    CallManager.cpp
+    CallManager.h
+    CallStateMachine.cpp
+    CallStateMachine.h
+    CallRepository.cpp
+    CallRepository.h
+    CallTypes.h
+    CallPriority.cpp
+    CallPriority.h
+
+  connectivity/
+    WifiManager.cpp
+    WifiManager.h
+    ApManager.cpp
+    ApManager.h
+    BleProvisioning.cpp
+    BleProvisioning.h
+    MdnsManager.cpp
+    MdnsManager.h
+    EspNowManager.cpp
+    EspNowManager.h
+
+  mqtt/
+    MqttClient.cpp
+    MqttClient.h
+    MqttTopics.cpp
+    MqttTopics.h
+    MqttCommandHandler.cpp
+    MqttCommandHandler.h
+    MqttMessageBuilder.cpp
+    MqttMessageBuilder.h
+
+  events/
+    EventBus.cpp
+    EventBus.h
+    EventTypes.h
+    EventFactory.cpp
+    EventFactory.h
+    OfflineEventQueue.cpp
+    OfflineEventQueue.h
+
+  storage/
+    NvsStore.cpp
+    NvsStore.h
+    LittleFsStore.cpp
+    LittleFsStore.h
+    StorageMigrator.cpp
+    StorageMigrator.h
+    AtomicStore.cpp
+    AtomicStore.h
+
+  web/
+    WebServer.cpp
+    WebServer.h
+    AuthManager.cpp
+    AuthManager.h
+    ApiRoutes.cpp
+    ApiRoutes.h
+    DashboardRoutes.cpp
+    DashboardRoutes.h
+    RemoteRoutes.cpp
+    RemoteRoutes.h
+    CallRoutes.cpp
+    CallRoutes.h
+    OtaRoutes.cpp
+    OtaRoutes.h
+    DiagnosticRoutes.cpp
+    DiagnosticRoutes.h
+
+  ota/
+    OtaManager.cpp
+    OtaManager.h
+    OtaManifest.cpp
+    OtaManifest.h
+    FirmwareValidator.cpp
+    FirmwareValidator.h
+    RollbackManager.cpp
+    RollbackManager.h
+
+  time/
+    TimeManager.cpp
+    TimeManager.h
+    SequenceManager.cpp
+    SequenceManager.h
+
+  health/
+    HealthMonitor.cpp
+    HealthMonitor.h
+    WatchdogManager.cpp
+    WatchdogManager.h
+    Diagnostics.cpp
+    Diagnostics.h
+
+  config/
+    ConfigManager.cpp
+    ConfigManager.h
+    ConfigTypes.h
+    Defaults.h
+
+data/
+  index.html
+  assets/
+  css/
+  js/
+
+test/
+  test_ev1527_decoder/
+  test_rf_validation/
+  test_remote_duplicate/
+  test_remote_capacity/
+  test_call_state/
+  test_repeated_press/
+  test_attended_duration/
+  test_event_queue/
+  test_storage_migration/
+  test_mqtt_commands/
+  test_ota_manifest/
+```
+
+This structure is indicative. Improve it if needed, but preserve modularity and the 200-line limit.
+
+---
+
+# 26. Required REST API examples
+
+Implement versioned local APIs.
+
+```text
+GET    /api/v1/device
+GET    /api/v1/status
+GET    /api/v1/remotes
+POST   /api/v1/remotes/learn/start
+POST   /api/v1/remotes/learn/cancel
+POST   /api/v1/remotes
+PATCH  /api/v1/remotes/{slot}
+DELETE /api/v1/remotes/{slot}
+
+GET    /api/v1/calls/active
+GET    /api/v1/calls/history
+POST   /api/v1/calls/{callId}/attend
+
+GET    /api/v1/network
+PUT    /api/v1/network
+GET    /api/v1/mqtt
+PUT    /api/v1/mqtt
+
+POST   /api/v1/ota/upload
+GET    /api/v1/ota/status
+
+GET    /api/v1/diagnostics
+GET    /api/v1/logs/export
+POST   /api/v1/restart
+POST   /api/v1/factory-reset
+```
+
+All modifying APIs require authentication and input validation.
+
+The `attend` endpoint must be idempotent.
+
+Calling it twice must not create two attended events.
+
+---
+
+# 27. Unit and integration tests
+
+Create automated tests for at least:
+
+1. Valid EV1527 decode.
+2. Invalid RF timing rejection.
+3. Three matching frames accepted.
+4. Conflicting frames rejected.
+5. Duplicate remote rejected.
+6. Maximum 20 remotes enforced.
+7. Deleted slot can be reused.
+8. Unknown remote ignored outside learning mode.
+9. Learning timeout after 10 seconds.
+10. Learning cancelled manually.
+11. First press creates a new call.
+12. Repeated press increments counter.
+13. Repeated RF frames from one transmission do not incorrectly increment the physical press count.
+14. Different beds can have simultaneous active calls.
+15. Attend action records timestamp.
+16. Response duration is calculated correctly.
+17. Attend action frees the bed.
+18. New call after attendance receives a new Call ID.
+19. Active call survives reboot.
+20. Remote mapping survives reboot.
+21. MQTT message schema is valid.
+22. Offline event queue preserves order.
+23. Duplicate MQTT command is not executed twice.
+24. Local Web UI works without internet.
+25. Station mode and AP recovery work.
+26. OTA rejects wrong PID.
+27. OTA rejects wrong hardware revision.
+28. OTA rejects invalid hash or signature.
+29. Failed firmware boot triggers rollback.
+30. Storage migration preserves data.
+
+Also create hardware-in-the-loop test instructions for:
+
+```text
+20 actual EV1527 remotes
+weak remote battery
+two simultaneous remote presses
+Wi-Fi active during RF reception
+MQTT disconnected
+router without internet
+device reboot during active call
+power loss during remote save
+power loss during OTA
+72-hour continuous run
+```
+
+---
+
+# 28. Acceptance criteria
+
+The firmware is complete only when all of the following are demonstrated:
+
+* Device boots reliably.
+* AP and BLE provisioning work.
+* Stable unique SSID and mDNS hostname are generated.
+* Local Web UI works in AP mode.
+* Local Web UI works over router LAN without internet.
+* SRX882 receives EV1527 remotes reliably.
+* Web UI opens a 10-second RF learning window.
+* Duplicate remotes are rejected.
+* Maximum 20 remotes is enforced.
+* Remote call type can be selected.
+* Remote mapping can be added, edited and deleted.
+* First press creates a Nurse Calling event.
+* Repeated press increments the counter without creating duplicate active calls.
+* Multiple beds can call simultaneously.
+* Calls remain active until attended from Web UI.
+* Nurse Attended stores timestamp and response duration.
+* Bed is freed after attendance.
+* Every relevant event reaches MQTT when connected.
+* Events are queued and later delivered when disconnected.
+* VPS can distinguish device time and server time.
+* ESP-NOW events are versioned and transmitted.
+* Local Web UI OTA works.
+* Signed VPS OTA works.
+* Rollback works.
+* Active calls survive reboot.
+* No source file exceeds 200 lines.
+* Unit tests pass.
+* Static analysis passes.
+* No secrets appear in logs.
+* Diagnostic report can be exported.
+* Documentation is complete.
+
+---
+
+# 29. Required documentation
+
+Generate:
+
+```text
+README.md
+ARCHITECTURE.md
+HARDWARE.md
+PINOUT.md
+RF_PROTOCOL.md
+MQTT_API.md
+LOCAL_REST_API.md
+ESP_NOW_PROTOCOL.md
+OTA.md
+SECURITY.md
+STORAGE_SCHEMA.md
+TEST_PLAN.md
+FACTORY_PROVISIONING.md
+FIELD_INSTALLATION.md
+TROUBLESHOOTING.md
+CHANGELOG.md
+```
+
+Document:
+
+```text
+SRX882 wiring
+antenna recommendation
+power filtering
+remote pairing
+call lifecycle
+MQTT topics
+JSON schemas
+OTA signing
+factory provisioning
+recovery procedures
+field diagnostics
+```
+
+---
+
+# 30. Development execution loop
+
+Work in phases.
+
+For every phase:
+
+1. State the goal.
+2. Implement only that phase.
+3. Compile.
+4. Run unit tests.
+5. Run static checks.
+6. Check that no source file exceeds 200 lines.
+7. Fix all errors.
+8. Summarize completed work.
+9. Continue automatically to the next phase.
+
+Suggested phases:
+
+```text
+Phase 1: Project skeleton and board identity
+Phase 2: NVS/LittleFS storage
+Phase 3: SRX882 driver and EV1527 decoder
+Phase 4: Remote learning and duplicate protection
+Phase 5: Call state machine
+Phase 6: Local AP, Wi-Fi and mDNS
+Phase 7: Local Web UI
+Phase 8: BLE provisioning
+Phase 9: MQTT and offline queue
+Phase 10: ESP-NOW
+Phase 11: Local and VPS OTA
+Phase 12: Security and authentication
+Phase 13: Diagnostics and watchdogs
+Phase 14: Full tests and documentation
+```
+
+Do not stop after creating placeholders.
+
+Do not report success for unimplemented modules.
+
+At the end, provide:
+
+```text
+final folder structure
+build command
+test command
+flash command
+LittleFS upload command
+factory provisioning steps
+first-boot instructions
+MQTT setup example
+known limitations
+hardware test checklist
+```
+
+The final firmware must prioritize **local nurse-call reliability first**, followed by LAN functionality, then ESP-NOW and cloud connectivity. Failure of the VPS, MQTT, Wi-Fi or internet must never prevent a paired RF nurse-call button from creating and preserving a call event.
