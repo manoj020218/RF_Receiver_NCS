@@ -79,9 +79,9 @@
               <label>Name<input name="name" required></label>
               <label>Type<select name="type"><option value="2">Nurse Call</option><option value="1">SOS</option><option value="3">Service Call</option><option value="4">Food</option><option value="5">Water</option><option value="6">Toilet Assistance</option><option value="7">Housekeeping</option><option value="8">Custom</option></select></label>
               <label>Site ID<input name="siteId"></label>
-              <label>Ward ID<input name="wardId"></label>
+              <label>Ward<select name="wardId" id="bindWard"><option value="">(no ward)</option></select></label>
               <label>Room ID<input name="roomId"></label>
-              <label>Bed ID<input name="bedId"></label>
+              <label>Bed No.<input name="bedId" required placeholder="e.g. 12"></label>
             </div>
             <div class="row" style="margin-top:14px">
               <button type="submit">Bind Remote</button>
@@ -102,6 +102,35 @@
         <h2>Provisioning</h2>
         <div class="stats" id="provisioning"></div>
       </article>
+    </section>
+
+    <section class="panel">
+      <h2>Nurse Call Settings</h2>
+      <p class="muted" id="clockLine" style="margin-bottom:12px">Clock: checking...</p>
+      <form id="nurseForm">
+        <div class="form-grid">
+          <label>Relay (siren / strobe)<select name="mode">
+            <option value="pulse">Pulse per call</option>
+            <option value="timed">On for a set time</option>
+            <option value="until_attended">On until attended</option>
+            <option value="off">Not used</option>
+          </select></label>
+          <label>Pulse length (ms)<input name="pulseMs" type="number" min="50" max="10000"></label>
+          <label>Pulses per call<input name="pulseCount" type="number" min="1" max="20"></label>
+          <label>Gap between pulses (ms)<input name="pulseGapMs" type="number" min="50" max="10000"></label>
+          <label>On time (s) - timed / until attended limit, 0 = no limit<input name="onSeconds" type="number" min="0" max="3600"></label>
+          <label>Relay again when patient presses again<select name="onRepeat"><option value="true">Yes</option><option value="false">No</option></select></label>
+          <label>Relay again when overdue<select name="onOverdue"><option value="true">Yes</option><option value="false">No</option></select></label>
+          <label>Hold bed button to attend (s), 0 = off<input name="holdAttendSeconds" type="number" min="0" max="30"></label>
+          <label>Overdue after (min), 0 = off<input name="overdueMinutes" type="number" min="0" max="60"></label>
+          <label>Wards (comma separated, up to 8)<input name="wards" placeholder="General, ICU, Maternity"></label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button type="submit">Save Nurse Settings</button>
+          <button class="soft" type="button" id="relayTestBtn">Test Relay</button>
+        </div>
+      </form>
+      <div class="message" id="nurseMessage"></div>
     </section>
 
     <section class="grid">
@@ -168,8 +197,8 @@
     </section>
 
     <section class="panel">
-      <h2>Last 10 Nurse Attended</h2>
-      <p class="muted" style="margin-bottom:12px">Times are shown relative to receiver boot because this build does not yet use real date/time.</p>
+      <h2>Attended Calls (last 50)</h2>
+      <p class="muted" style="margin-bottom:12px">Times use the receiver clock: internet time, or this phone / PC's time when there is no internet.</p>
       <div class="list" id="attendedHistory"></div>
     </section>
 
@@ -470,6 +499,59 @@
       ].join("\n");
     }
 
+    let deviceTz = 330;
+    let lastTimePushMs = 0;
+    let nurseWards = [];
+
+    function fmtEpoch(epoch) {
+      if (!epoch) return "time not set";
+      const d = new Date((epoch + deviceTz * 60) * 1000);
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mm = String(d.getUTCMinutes()).padStart(2, "0");
+      return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${hh}:${mm}`;
+    }
+
+    /* No RTC on the board: after a power cut without internet, this page sets the
+     * receiver's clock from the phone / PC (internet time wins when it has it). */
+    async function pushTimeIfNeeded(t) {
+      if (!t || t.source === "internet") return;
+      const nowS = Math.floor(Date.now() / 1000);
+      const off = Math.abs((t.epoch || 0) - nowS);
+      if (t.epoch && off < 30 && Date.now() - lastTimePushMs < 600000) return;
+      if (Date.now() - lastTimePushMs < 60000) return;
+      lastTimePushMs = Date.now();
+      try {
+        await request("/api/v1/time", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ epoch: nowS, tzOffsetMinutes: -new Date().getTimezoneOffset() })
+        });
+      } catch (error) {
+        // next refresh tries again
+      }
+    }
+
+    function fillNurseForm(n) {
+      const form = document.getElementById("nurseForm");
+      const r = n.relay || {};
+      const values = {
+        mode: r.mode, pulseMs: r.pulseMs, pulseCount: r.pulseCount, pulseGapMs: r.pulseGapMs,
+        onSeconds: r.onSeconds, onRepeat: String(!!r.onRepeat), onOverdue: String(!!r.onOverdue),
+        holdAttendSeconds: n.holdAttendSeconds, overdueMinutes: n.overdueMinutes,
+        wards: (n.wards || []).join(", ")
+      };
+      Object.entries(values).forEach(([k, v]) => { if (form.elements[k] && v !== undefined) form.elements[k].value = v; });
+    }
+
+    function fillWardSelect(wards) {
+      const select = document.getElementById("bindWard");
+      const current = select.value;
+      select.innerHTML = '<option value="">(no ward)</option>' +
+        wards.map(w => `<option value="${w}">${w}</option>`).join("");
+      if (wards.includes(current)) select.value = current;
+    }
+
     async function refresh() {
       const device = await request("/api/v1/device");
       deviceFeatures.rfDiagnosticsEnabled = !!device.rfDiagnosticsEnabled;
@@ -484,7 +566,7 @@
         !deviceFeatures.rfProfileProvisioningEnabled
       );
 
-      const [status, rfLast, rfProfiles, config, remotes, calls, callHistory, provisioning, ota] = await Promise.all([
+      const [status, rfLast, rfProfiles, config, remotes, calls, callHistory, provisioning, ota, nurse] = await Promise.all([
         request("/api/v1/status"),
         request("/api/v1/rf/last"),
         deviceFeatures.rfProfileProvisioningEnabled
@@ -495,8 +577,18 @@
         request("/api/v1/calls/active"),
         request("/api/v1/calls/history"),
         request("/api/v1/provisioning/info"),
-        request("/api/v1/ota/status")
+        request("/api/v1/ota/status"),
+        request("/api/v1/nurse/settings")
       ]);
+
+      deviceTz = nurse.tzOffsetMinutes ?? 330;
+      nurseWards = nurse.wards || [];
+      fillWardSelect(nurseWards);
+      if (!isFormBusy("nurseForm")) fillNurseForm(nurse);
+      const t = status.time || {};
+      document.getElementById("clockLine").textContent =
+        `Clock: ${fmtEpoch(t.epoch)} (${t.source === "internet" ? "internet time" : t.source === "phone_or_pc" ? "set from a phone / PC" : "not set yet"}) | Relay ${status.relayOn ? "ON" : "off"}`;
+      pushTimeIfNeeded(t);
 
       document.getElementById("deviceLine").textContent =
         `${device.deviceId} | ${device.hardwareRevision} | ${device.firmwareVersion} | ${device.buildChannel || "standard"}`;
@@ -516,7 +608,9 @@
         ["ESP-NOW Tx", `${status.espNowSent ?? 0} ok / ${status.espNowFailed ?? 0} fail`],
         ["Paired Remotes", status.pairedRemotes ?? 0],
         ["Attended History", status.attendedHistory ?? 0],
-        ["Active Calls", status.activeCalls ?? 0]
+        ["Active Calls", status.activeCalls ?? 0],
+        ["Relay", status.relayAvailable ? (status.relayOn ? "ON" : "Off") : "-"],
+        ["Clock", fmtEpoch((status.time || {}).epoch)]
       ];
       if (deviceFeatures.rfProfileProvisioningEnabled) {
         statusRows.splice(statusRows.length - 2, 0, ["Saved RF Profiles", status.savedRfProfiles ?? 0]);
@@ -580,9 +674,9 @@
       callList.innerHTML = "";
       (calls.calls || []).forEach(call => {
         const item = card(
-          `<strong>${call.remoteName || "Unnamed Remote"}</strong>` +
-          `<p>Last pressed ${formatAgeMs(call.lastPressedAgeMs)} | Status ${callStatusLabel(call.statusName)}</p>` +
-          `<p>Type ${remoteTypeLabel(call.buttonType)} | Bed ${call.bedId || "-"} | Presses ${call.pressCount}</p>` +
+          `<strong>Bed ${call.bedId || "-"}${call.wardId ? " | " + call.wardId : ""}${call.overdue ? " | OVERDUE" : ""}</strong>` +
+          `<p>Called ${fmtEpoch(call.createdAt)} (${formatAgeMs(call.firstPressedAgeMs)} ago) | Presses ${call.pressCount}</p>` +
+          `<p>${call.remoteName || "-"} | ${remoteTypeLabel(call.buttonType)} | Status ${callStatusLabel(call.statusName)}</p>` +
           `<p>Call ${call.callId} | Slot ${call.remoteSlot}</p>`
         );
         const button = document.createElement("button");
@@ -591,7 +685,7 @@
           await request("/api/v1/calls/attend", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ callId: call.callId })
+            body: JSON.stringify({ callId: call.callId, via: "web" })
           });
           refresh();
         };
@@ -603,10 +697,9 @@
       attendedList.innerHTML = "";
       (callHistory.history || []).forEach(entry => {
         attendedList.appendChild(card(
-          `<strong>${entry.remoteName || "Unnamed Remote"}</strong>` +
-          `<p>Pressed first ${formatUptimeMs(entry.firstPressedAtMs)} | Attended ${formatUptimeMs(entry.attendedAtMs)}</p>` +
-          `<p>Response ${formatDurationMs(entry.responseDurationMs)} | Last press ${formatUptimeMs(entry.lastPressedAtMs)}</p>` +
-          `<p>Type ${remoteTypeLabel(entry.buttonType)} | Bed ${entry.bedId || "-"} | Presses ${entry.pressCount ?? 0}</p>` +
+          `<strong>Bed ${entry.bedId || "-"}${entry.wardId ? " | " + entry.wardId : ""}${entry.overdue ? " | was overdue" : ""}</strong>` +
+          `<p>Called ${fmtEpoch(entry.createdAt)} | Attended ${fmtEpoch(entry.attendedAt)} | Response ${formatDurationMs(entry.responseDurationMs)}</p>` +
+          `<p>Attended by ${entry.attendMethod === "hold" ? "holding the bed button" : entry.attendMethod || "-"}${entry.attendedBy ? " (" + entry.attendedBy + ")" : ""} | Presses ${entry.pressCount ?? 0}</p>` +
           `<p>Call ${entry.callId} | Slot ${entry.remoteSlot}</p>`
         ));
       });
@@ -741,6 +834,43 @@
       }
     };
 
+    document.getElementById("nurseForm").onsubmit = async event => {
+      event.preventDefault();
+      const f = Object.fromEntries(new FormData(event.target).entries());
+      const payload = {
+        relay: {
+          mode: f.mode,
+          pulseMs: Number(f.pulseMs), pulseCount: Number(f.pulseCount), pulseGapMs: Number(f.pulseGapMs),
+          onSeconds: Number(f.onSeconds), onRepeat: f.onRepeat === "true", onOverdue: f.onOverdue === "true"
+        },
+        holdAttendSeconds: Number(f.holdAttendSeconds),
+        overdueMinutes: Number(f.overdueMinutes),
+        wards: (f.wards || "").split(",").map(w => w.trim()).filter(Boolean)
+      };
+      try {
+        await request("/api/v1/nurse/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        markFormDirty("nurseForm", false);
+        setMessage("nurseMessage", "Nurse call settings saved.", true);
+        refresh();
+      } catch (error) {
+        setMessage("nurseMessage", error.message, false);
+      }
+    };
+
+    document.getElementById("relayTestBtn").onclick = async () => {
+      try {
+        await request("/api/v1/relay/test", { method: "POST" });
+        setMessage("nurseMessage", "Relay triggered.", true);
+      } catch (error) {
+        setMessage("nurseMessage", error.message, false);
+      }
+    };
+
+    wireFormState("nurseForm");
     wireFormState("configForm");
     wireFormState("bindRemoteForm");
     wireFormState("rfProfileForm");

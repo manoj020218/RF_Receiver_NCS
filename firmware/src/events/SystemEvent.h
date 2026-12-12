@@ -14,6 +14,7 @@ enum class SystemEventType : uint8_t {
   kRemoteDeleted,
   kDeviceOnline,
   kDeviceHealth,
+  kCallOverdue,
 };
 
 struct SystemEvent {
@@ -21,7 +22,13 @@ struct SystemEvent {
   char callId[24]{};
   char remoteName[32]{};
   char bedId[16]{};
+  char wardId[16]{};
   char message[64]{};
+  char attendedBy[24]{};
+  const char *attendMethod = nullptr;   // "hold", "app", "web", "remote"
+  uint32_t epoch = 0;                   // UTC seconds of the event, 0 = clock not set
+  uint32_t callEpoch = 0;               // when the call was opened
+  uint32_t responseSeconds = 0;
   uint8_t remoteSlot = 0;
   uint16_t repeatCount = 0;
   uint16_t pairedRemotes = 0;

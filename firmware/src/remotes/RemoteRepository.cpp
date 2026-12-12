@@ -1,15 +1,21 @@
 #include "remotes/RemoteRepository.h"
 
+#include <Arduino.h>
+
 namespace remotes {
 
 namespace {
 
 constexpr char kRemoteStorePath[] = "/remotes.bin";
 
+constexpr uint32_t kRemoteStoreVersion = 2;   // 2: 32 remotes (0.2.0)
+
 struct RemoteStoreBlob {
   uint32_t version;
-  RemoteRecord records[20];
+  RemoteRecord records[kMaxRemotes];
 };
+
+RemoteStoreBlob gBlob{};   // static: too big for the loop task stack
 
 }  // namespace
 
@@ -18,24 +24,25 @@ bool RemoteRepository::Load() {
     return true;
   }
 
-  RemoteStoreBlob blob{};
-  if (!store_.ReadBytes(kRemoteStorePath, &blob, sizeof(blob)) ||
-      blob.version != 1) {
-    return false;
+  gBlob = {};
+  if (!store_.ReadBytes(kRemoteStorePath, &gBlob, sizeof(gBlob)) ||
+      gBlob.version != kRemoteStoreVersion) {
+    Serial.println("[remotes] stored list is from another version: starting empty");
+    return true;
   }
 
-  for (size_t index = 0; index < 20; ++index) {
-    records_[index] = blob.records[index];
+  for (size_t index = 0; index < kMaxRemotes; ++index) {
+    records_[index] = gBlob.records[index];
   }
   return true;
 }
 
 bool RemoteRepository::Save() {
-  RemoteStoreBlob blob{1, {}};
-  for (size_t index = 0; index < 20; ++index) {
-    blob.records[index] = records_[index];
+  gBlob.version = kRemoteStoreVersion;
+  for (size_t index = 0; index < kMaxRemotes; ++index) {
+    gBlob.records[index] = records_[index];
   }
-  return store_.WriteBytesAtomic(kRemoteStorePath, &blob, sizeof(blob));
+  return store_.WriteBytesAtomic(kRemoteStorePath, &gBlob, sizeof(gBlob));
 }
 
 size_t RemoteRepository::Count() const {
@@ -47,7 +54,7 @@ size_t RemoteRepository::Count() const {
 }
 
 uint8_t RemoteRepository::FindFreeSlot() const {
-  for (uint8_t slot = 1; slot <= 20; ++slot) {
+  for (uint8_t slot = 1; slot <= kMaxRemotes; ++slot) {
     if (records_[slot - 1].slot == 0) {
       return slot;
     }
@@ -78,13 +85,13 @@ RemoteRecord *RemoteRepository::FindByFrameMutable(
 const RemoteRecord *RemoteRepository::Records() const { return records_; }
 
 const RemoteRecord *RemoteRepository::FindBySlot(uint8_t slot) const {
-  return slot >= 1 && slot <= 20 && records_[slot - 1].slot != 0
+  return slot >= 1 && slot <= kMaxRemotes && records_[slot - 1].slot != 0
              ? &records_[slot - 1]
              : nullptr;
 }
 
 bool RemoteRepository::Upsert(const RemoteRecord &record) {
-  if (record.slot < 1 || record.slot > 20) {
+  if (record.slot < 1 || record.slot > kMaxRemotes) {
     return false;
   }
 
@@ -100,7 +107,7 @@ bool RemoteRepository::Upsert(const RemoteRecord &record) {
 }
 
 bool RemoteRepository::Remove(uint8_t slot) {
-  if (slot < 1 || slot > 20) {
+  if (slot < 1 || slot > kMaxRemotes) {
     return false;
   }
 

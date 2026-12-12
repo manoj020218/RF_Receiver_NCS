@@ -22,6 +22,7 @@ inline constexpr BoardProfile kBoardProfile{
         GPIO_NUM_5,
         kUnusedGpio,
         kUnusedGpio,
+        GPIO_NUM_7,   // relay: no strapping role, stays low through boot
     },
 };
 

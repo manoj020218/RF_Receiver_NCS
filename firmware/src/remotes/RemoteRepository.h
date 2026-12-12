@@ -23,7 +23,7 @@ class RemoteRepository {
 
  private:
   storage::LittleFsStore store_{};
-  RemoteRecord records_[20]{};
+  RemoteRecord records_[kMaxRemotes]{};
 };
 
 }  // namespace remotes

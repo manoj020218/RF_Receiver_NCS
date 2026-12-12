@@ -10,6 +10,9 @@ namespace app {
 namespace {
 
 constexpr char kTag[] = "AppEvents";
+// Silence that ends a press. To be confirmed on the bench per remote model.
+constexpr uint32_t kEv1527PressGapMs = 700;
+constexpr uint32_t kProfilePressGapMs = 2000;
 
 const char *ReceiverEventTypeName(rf::ReceiverEventType type) {
   switch (type) {
@@ -124,47 +127,27 @@ void AppController::HandleReceiverEvent(const rf::ReceiverEvent &event,
   webServer_.RecordRfObservation(event, remoteEventPtr, nowMs);
   LogRawRfEvent(event, remoteEventPtr);
 
+  // A held button keeps sending: its repeats extend the press (hold-to-attend).
+  if (event.type == rf::ReceiverEventType::kRepeatedPress) {
+    const remotes::RemoteRecord *held =
+        remoteService_.repository().FindByFrame(event.frame);
+    if (held != nullptr && held->enabled) {
+      HandleMappedPress(*held, kEv1527PressGapMs, nowMs);
+    }
+    return;
+  }
+
   if (remoteEvent.type == remotes::RemoteEventType::kNone) {
     return;
   }
 
   if (remoteEvent.type == remotes::RemoteEventType::kMappedRemote) {
-    const auto callEvent =
-        callManager_.HandleRemotePress(remoteEvent.remote, nowMs);
-    if (callEvent.type == calls::CallEventType::kCreated) {
-      events::SystemEvent eventPayload{};
-      eventPayload.type = events::SystemEventType::kCallActivated;
-      eventPayload.uptimeMs = nowMs;
-      eventPayload.remoteSlot = callEvent.call.remoteSlot;
-      std::snprintf(eventPayload.callId, sizeof(eventPayload.callId), "%s",
-                    callEvent.call.callId);
-      std::snprintf(eventPayload.remoteName, sizeof(eventPayload.remoteName), "%s",
-                    remoteEvent.remote.name);
-      std::snprintf(eventPayload.bedId, sizeof(eventPayload.bedId), "%s",
-                    remoteEvent.remote.bedId);
-      std::snprintf(eventPayload.message, sizeof(eventPayload.message), "%s",
-                    "New nurse call created");
-      ESP_LOGI(kTag, "Call created id=%s slot=%u", callEvent.call.callId,
-               callEvent.call.remoteSlot);
-      PublishSystemEvent(eventPayload);
-    } else if (callEvent.type == calls::CallEventType::kRepeated) {
-      events::SystemEvent eventPayload{};
-      eventPayload.type = events::SystemEventType::kCallRepeated;
-      eventPayload.uptimeMs = nowMs;
-      eventPayload.remoteSlot = callEvent.call.remoteSlot;
-      eventPayload.repeatCount = callEvent.call.pressCount;
-      std::snprintf(eventPayload.callId, sizeof(eventPayload.callId), "%s",
-                    callEvent.call.callId);
-      std::snprintf(eventPayload.remoteName, sizeof(eventPayload.remoteName), "%s",
-                    remoteEvent.remote.name);
-      std::snprintf(eventPayload.bedId, sizeof(eventPayload.bedId), "%s",
-                    remoteEvent.remote.bedId);
-      std::snprintf(eventPayload.message, sizeof(eventPayload.message), "%s",
-                    "Existing nurse call repeated");
-      ESP_LOGI(kTag, "Call repeated id=%s count=%u", callEvent.call.callId,
-               callEvent.call.pressCount);
-      PublishSystemEvent(eventPayload);
-    }
+    // EV1527 frames come every ~50 ms while held; raw-profile matches only every
+    // debounce period, so their press ends after a longer silence.
+    const uint32_t gapMs = event.type == rf::ReceiverEventType::kAccepted
+                               ? kEv1527PressGapMs
+                               : kProfilePressGapMs;
+    HandleMappedPress(remoteEvent.remote, gapMs, nowMs);
     return;
   }
 

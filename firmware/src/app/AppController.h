@@ -12,6 +12,9 @@
 #include "esp_err.h"
 #include "events/SystemEvent.h"
 #include "mqtt/MqttService.h"
+#include "nurse/NurseSettings.h"
+#include "nurse/RelayService.h"
+#include "nurse/TimeService.h"
 #include "ota/OtaManager.h"
 #include "remotes/RemoteService.h"
 #include "rf/RfReceiver.h"
@@ -24,9 +27,36 @@ class AppController {
   AppController();
   esp_err_t Start();
   void Tick();
+  /* Close a call (hold, app, web page or MQTT). Publishes the event, stops the relay
+   * when nothing is left open. */
+  calls::CallEvent AttendCall(const char *callId, calls::AttendMethod method,
+                              const char *attendedBy, uint32_t nowMs);
 
  private:
+  /* One press = frames from the same remote with no gap longer than gapMs. A new
+   * press on a bed without a call opens one at once. On a bed that already has a
+   * call, the press is held back until release: held >= holdAttendSeconds attends
+   * the call, shorter counts as a repeat. */
+  struct PressSession {
+    bool active = false;
+    uint8_t slot = 0;
+    uint32_t startMs = 0;
+    uint32_t lastMs = 0;
+    uint32_t gapMs = 0;
+    bool callExisted = false;
+    bool attended = false;
+    char callId[24]{};
+  };
+
   void HandleReceiverEvent(const rf::ReceiverEvent &event, uint32_t nowMs);
+  void HandleMappedPress(const remotes::RemoteRecord &remote, uint32_t gapMs,
+                         uint32_t nowMs);
+  void CheckHold(uint32_t nowMs);
+  void FinishPress(uint32_t nowMs);
+  void TickNurse(uint32_t nowMs);
+  void PublishCallEvent(events::SystemEventType type,
+                        const calls::ActiveCallRecord &call, const char *message,
+                        uint32_t nowMs);
   void HandleMqttCommand(const mqtt::PendingCommand &command, uint32_t nowMs);
   void HandleOtaState(uint32_t nowMs);
   void PublishSystemEvent(const events::SystemEvent &event);
@@ -52,6 +82,12 @@ class AppController {
   mqtt::MqttService mqttService_{};
   ota::OtaManager otaManager_{};
   web::WebServerService webServer_;
+  nurse::NurseSettingsStore nurseSettings_{};
+  nurse::TimeService time_{};
+  nurse::RelayService relay_{};
+  PressSession press_{};
+  uint32_t lastOverdueCheckMs_ = 0;
+  uint32_t confirmBlinkUntilMs_ = 0;   // external LED blinks fast: call attended by hold
   uint32_t lastStatePublishMs_ = 0;
   uint32_t lastHealthPublishMs_ = 0;
   uint32_t statusLedPulseUntilMs_ = 0;

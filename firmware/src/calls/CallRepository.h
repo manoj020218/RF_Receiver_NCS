@@ -20,8 +20,7 @@ class CallRepository {
 
  private:
   storage::LittleFsStore store_{};
-  ActiveCallRecord records_[20]{};
+  ActiveCallRecord records_[kMaxActiveCalls]{};
 };
 
 }  // namespace calls
-

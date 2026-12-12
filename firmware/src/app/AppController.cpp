@@ -23,6 +23,7 @@ AppController::AppController()
                  bleProvisioning_, espNowService_) {}
 
 esp_err_t AppController::Start() {
+  relay_.Begin(board::kBoardProfile.pins.relayGpio);   // first: relay off as early as possible
   InitializeStatusLed();
   InitializeExternalSignalLed();
 
@@ -33,6 +34,15 @@ esp_err_t AppController::Start() {
     ESP_LOGE(kTag, "Core startup failed");
     return ESP_FAIL;
   }
+
+  nurseSettings_.Begin();
+  time_.Begin();
+  webServer_.AttachNurse(
+      &nurseSettings_, &time_, &relay_,
+      [this](const char *callId, calls::AttendMethod method, const char *by) {
+        return AttendCall(callId, method, by, millis()).type ==
+               calls::CallEventType::kAttended;
+      });
 
   otaManager_.Begin(identity::GetProductIdentity().firmwareVersion);
   otaManager_.MarkAppValid();
@@ -97,6 +107,8 @@ void AppController::Tick() {
   if (mqttService_.PopCommand(command)) {
     HandleMqttCommand(command, nowMs);
   }
+
+  TickNurse(nowMs);
 
   HandleOtaState(nowMs);
   if (restartAtMs_ != 0 &&
@@ -198,8 +210,14 @@ void AppController::UpdateExternalSignalLed(uint32_t nowMs) {
   const bool pulseActive =
       externalSignalLedPulseUntilMs_ != 0 &&
       static_cast<int32_t>(externalSignalLedPulseUntilMs_ - nowMs) > 0;
+  const bool confirming =
+      confirmBlinkUntilMs_ != 0 &&
+      static_cast<int32_t>(confirmBlinkUntilMs_ - nowMs) > 0;
+  if (!confirming) confirmBlinkUntilMs_ = 0;
+  // Attended by hold: fast blink for 2 s so the nurse knows she can let go.
+  const bool level = confirming ? ((nowMs / 100) % 2) == 0 : pulseActive;
   digitalWrite(static_cast<int>(board::kBoardProfile.pins.externalSignalLedGpio),
-               pulseActive ? HIGH : LOW);
+               level ? HIGH : LOW);
   if (!pulseActive) {
     externalSignalLedPulseUntilMs_ = 0;
   }

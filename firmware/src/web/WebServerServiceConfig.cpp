@@ -163,27 +163,20 @@ void WebServerService::HandleRemoteSave() {
 }
 
 void WebServerService::HandleCallAttend() {
-  StaticJsonDocument<128> request;
+  // {"callId": "...", "attendedBy": "Sister Mary", "via": "app" | "web"}
+  StaticJsonDocument<256> request;
   if (deserializeJson(request, Server().arg("plain")) != DeserializationError::Ok) {
     Server().send(400, "application/json", "{\"status\":\"invalid_json\"}");
     return;
   }
-  const auto result = callManager_.AttendCall(request["callId"] | "", millis());
-  if (result.type == calls::CallEventType::kAttended) {
-    events::SystemEvent event{};
-    event.type = events::SystemEventType::kCallAttended;
-    event.uptimeMs = millis();
-    event.remoteSlot = result.call.remoteSlot;
-    std::snprintf(event.callId, sizeof(event.callId), "%s", result.call.callId);
-    std::snprintf(event.message, sizeof(event.message), "%s",
-                  "Call attended from Web UI");
-    PublishSystemEvent(event);
-  }
-  Server().send(result.type == calls::CallEventType::kAttended ? 200 : 404,
-                "application/json",
-                result.type == calls::CallEventType::kAttended
-                    ? "{\"status\":\"attended\"}"
-                    : "{\"status\":\"not_found\"}");
+  const char *via = request["via"] | "web";
+  const calls::AttendMethod method = std::strcmp(via, "app") == 0
+                                         ? calls::AttendMethod::kApp
+                                         : calls::AttendMethod::kWeb;
+  const bool ok = attend_ && attend_(request["callId"] | "", method,
+                                     request["attendedBy"] | "");
+  Server().send(ok ? 200 : 404, "application/json",
+                ok ? "{\"status\":\"attended\"}" : "{\"status\":\"not_found\"}");
 }
 
 void WebServerService::HandleNetworkUpdate() {

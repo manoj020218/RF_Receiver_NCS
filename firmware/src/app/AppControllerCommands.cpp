@@ -45,22 +45,12 @@ void AppController::HandleMqttCommand(const mqtt::PendingCommand &command,
       const bool parsed =
           deserializeJson(doc, command.payload) == DeserializationError::Ok;
       const auto result =
-          parsed ? callManager_.AttendCall(doc["callId"] | "", nowMs)
+          parsed ? AttendCall(doc["callId"] | "", calls::AttendMethod::kRemote,
+                              doc["attendedBy"] | "", nowMs)
                  : calls::CallEvent{};
       success = result.type == calls::CallEventType::kAttended;
       std::snprintf(error, sizeof(error), "%s",
                     parsed ? "Call not found" : "Invalid command payload");
-      if (success) {
-        events::SystemEvent eventPayload{};
-        eventPayload.type = events::SystemEventType::kCallAttended;
-        eventPayload.uptimeMs = nowMs;
-        eventPayload.remoteSlot = result.call.remoteSlot;
-        std::snprintf(eventPayload.callId, sizeof(eventPayload.callId), "%s",
-                      result.call.callId);
-        std::snprintf(eventPayload.message, sizeof(eventPayload.message), "%s",
-                      "Call attended remotely");
-        PublishSystemEvent(eventPayload);
-      }
       break;
     }
     case mqtt::CommandType::kOtaUpdate: {

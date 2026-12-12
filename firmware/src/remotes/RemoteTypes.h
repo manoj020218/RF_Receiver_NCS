@@ -6,6 +6,9 @@
 
 namespace remotes {
 
+/* Beds (remote buttons) per receiver. */
+inline constexpr uint8_t kMaxRemotes = 32;
+
 enum class RemoteButtonType : uint8_t {
   kUnknown = 0,
   kSos,

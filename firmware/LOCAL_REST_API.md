@@ -37,11 +37,55 @@ Example save request:
 - `GET /api/v1/calls/active`
 - `POST /api/v1/calls/attend`
 
-Attend request:
+Attend request (0.2.0):
 
 ```json
-{"callId":"CALL-000001"}
+{"callId":"CALL-03-00000001", "via":"app", "attendedBy":"Sister Mary"}
 ```
+
+`via` is `app` or `web` (default `web`). A call can also be attended by holding its bed button
+(`holdAttendSeconds`, default 10 s) or by the MQTT `attend_call` command (`attendedBy` optional).
+
+`GET /api/v1/calls/active` entries carry `wardId`, `createdAt`, `lastPressedAt` (UTC epoch, 0 = clock
+not set), `overdue`. `GET /api/v1/calls/history` (last 50) adds `attendedAt`, `attendMethod`
+(`hold`/`app`/`web`/`remote`), `attendedBy`.
+
+## Nurse call settings (0.2.0)
+
+`GET /api/v1/nurse/settings`, `PUT /api/v1/nurse/settings` (any subset; the reply is the full set):
+
+```json
+{
+  "relay": {"mode":"pulse", "pulseMs":200, "pulseCount":1, "pulseGapMs":300,
+            "onSeconds":60, "onRepeat":true, "onOverdue":true},
+  "holdAttendSeconds": 10,
+  "overdueMinutes": 3,
+  "tzOffsetMinutes": 330,
+  "wards": ["General", "ICU"]
+}
+```
+
+`relay.mode`:
+- `pulse`: `pulseCount` pulses per alert;
+- `timed`: on for `onSeconds`;
+- `until_attended`: on while any call is open, at most `onSeconds`, 0 = no limit;
+- `off`.
+
+An alert is a new call, plus a repeat or an overdue call if `onRepeat` / `onOverdue`.
+Errors return 422 `{"status":"invalid","error":"..."}`.
+
+`POST /api/v1/relay/test`: one alert as configured. In timed or until-attended mode it is
+3 s instead.
+
+## Clock (0.2.0)
+
+The board has no RTC.
+- `GET /api/v1/time` returns `{"epoch":..., "source":"internet"|"phone_or_pc"|"not_set",
+  "lastSyncAgeS":..., "tzOffsetMinutes":330}`.
+- `POST /api/v1/time {"epoch":1765531200, "tzOffsetMinutes":330}` is sent by the app and
+  web page on connect. It is ignored while internet time is fresh (6 h).
+- `"changed"` in the reply says whether the clock was moved.
+- `GET /api/v1/status` also carries `time`, `relayOn`, `relayAvailable` and `activeCalls`.
 
 ## Network and transport config
 

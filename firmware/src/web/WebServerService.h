@@ -2,6 +2,8 @@
 
 #include <ArduinoJson.h>
 
+#include <functional>
+
 #include "calls/CallManager.h"
 #include "config/ConfigManager.h"
 #include "connectivity/BleProvisioningService.h"
@@ -10,6 +12,9 @@
 #include "events/SystemEvent.h"
 #include "identity/DeviceIdentity.h"
 #include "mqtt/MqttService.h"
+#include "nurse/NurseSettings.h"
+#include "nurse/RelayService.h"
+#include "nurse/TimeService.h"
 #include "ota/OtaManager.h"
 #include "remotes/RemoteService.h"
 #include "remotes/RemoteTypes.h"
@@ -27,8 +32,14 @@ class WebServerService {
                    mqtt::MqttService &mqttService, ota::OtaManager &otaManager,
                    connectivity::BleProvisioningService &bleProvisioning,
                    connectivity::EspNowService &espNowService);
+  using AttendHandler =
+      std::function<bool(const char *callId, calls::AttendMethod method, const char *by)>;
+
   bool Begin();
   void Tick();
+  /* Nurse-call parts (0.2.0); call before Begin(). */
+  void AttachNurse(nurse::NurseSettingsStore *settings, nurse::TimeService *time,
+                   nurse::RelayService *relay, AttendHandler attend);
   void RecordRfObservation(const rf::ReceiverEvent &receiverEvent,
                            const remotes::RemoteEvent *remoteEvent,
                            uint32_t nowMs);
@@ -65,6 +76,13 @@ class WebServerService {
   void HandleLearnFreeze();
   void HandleRemoteSave();
   void HandleCallAttend();
+  void HandleNurseSettingsGet();
+  void HandleNurseSettingsPut();
+  void HandleTimeGet();
+  void HandleTimePost();
+  void HandleRelayTest();
+  void AppendNurseStatus(JsonDocument &document) const;
+  void BuildCallHistoryDocument(JsonDocument &document, size_t limit) const;
   void HandleOtaStatus();
   void HandleOtaCloud();
   void HandleProvisioningInfo();
@@ -83,6 +101,10 @@ class WebServerService {
   connectivity::BleProvisioningService &bleProvisioning_;
   connectivity::EspNowService &espNowService_;
   RfObservation lastRfObservation_{};
+  nurse::NurseSettingsStore *nurseSettings_ = nullptr;
+  nurse::TimeService *time_ = nullptr;
+  nurse::RelayService *relay_ = nullptr;
+  AttendHandler attend_;
 };
 
 }  // namespace web

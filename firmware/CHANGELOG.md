@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.2.0 - 2026-12-12 (Smart Nurse Calling System)
+
+First nurse-call build of the receiver; see `../PROJECT_PLAN.md`.
+
+**Calls and beds**
+- 32 beds (remotes) and 32 open calls per receiver; the last 50 attended calls are kept.
+- Each call carries its ward, its real times (UTC epoch) and how it was attended:
+  `hold`, `app`, `web` or `remote`, plus who attended it.
+
+**Hold to attend**
+- If a bed already has an open call, holding its button 10 s attends the call.
+  The hold time is a setting: 0 to 30 s, 0 = off.
+- A shorter press counts as a repeat, so it never attends the call.
+- A held button gives one press: the debounce window slides with the frames.
+- Holding the button that just opened a call never cancels it.
+- The external LED blinks fast for 2 s to confirm "attended".
+
+**Relay output**
+- The relay is on GPIO7 (NO/COM/NC on the board).
+- The default is one 0.2 s pulse per new call.
+- Other modes: n pulses, on for N seconds, or on until attended (with an optional limit).
+- Settings choose whether a repeat or an overdue call fires the relay again.
+- The relay stops when the last call is attended.
+
+**Overdue**
+- A call not attended in 3 minutes is reported once as `call_overdue`. The time is a
+  setting, 0 = off.
+- An overdue call can fire the relay again.
+
+**Clock**
+- The receiver uses internet time (SNTP) when it is on Wi-Fi with internet.
+- Otherwise the app or web page sends its own time (`POST /api/v1/time`).
+- Internet time always wins.
+- The time zone is stored; records are kept in UTC.
+- Calls opened before the clock was set are back-dated once the clock is set.
+
+**Ward list**
+- Up to 8 ward names. The web page and app offer them when a bed is bound.
+
+**New endpoints**
+- `GET/PUT /api/v1/nurse/settings`
+- `GET/POST /api/v1/time`
+- `POST /api/v1/relay/test`
+- `/api/v1/calls/attend` takes `via` and `attendedBy`.
+
+**Events**
+- New event `call_overdue`.
+- Call events carry `wardId`, `at`, `callAt`, `attendMethod`, `attendedBy` and
+  `responseSeconds`.
+
+**Web page**
+- A nurse call settings card.
+- A ward picker when binding a remote.
+- Real times in the call lists.
+- The page sets the clock automatically.
+
+**Storage**
+- New formats for remotes, calls and history. Data from 0.1.0 is not carried over; the
+  receiver starts empty.
+
+**Tests** (`test/test_call_state`, `test/test_relay`)
+- They pass when built natively with g++.
+- PlatformIO has no native env here.
+
 ## 2026-07-13
 
 - switched the firmware baseline to PlatformIO plus Arduino for reliable ESP32-C3 builds on this machine

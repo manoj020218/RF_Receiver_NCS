@@ -199,7 +199,7 @@ void WebServerService::BuildDeviceDocument(JsonDocument &document) const {
 }
 
 void WebServerService::HandleStatus() {
-  DynamicJsonDocument document(3072);
+  DynamicJsonDocument document(4096);
   BuildStatusDocument(document);
   SendJson(document);
 }
@@ -207,6 +207,7 @@ void WebServerService::HandleStatus() {
 void WebServerService::BuildStatusDocument(JsonDocument &document) const {
   const uint32_t nowMs = millis();
   const auto &espNowStats = espNowService_.stats();
+  AppendNurseStatus(document);
   document["apMode"] = wifiManager_.IsAccessPointMode();
   document["wifiConnected"] = wifiManager_.IsStationConnected();
   document["mqttConnected"] = mqttService_.IsConnected();
@@ -377,7 +378,7 @@ void WebServerService::BuildProvisioningDocument(JsonDocument &document) const {
 }
 
 void WebServerService::HandleRemotes() {
-  DynamicJsonDocument document(4096);
+  DynamicJsonDocument document(12288);
   BuildRemotesDocument(document);
   SendJson(document);
 }
@@ -385,7 +386,7 @@ void WebServerService::HandleRemotes() {
 void WebServerService::BuildRemotesDocument(JsonDocument &document) const {
   JsonArray remotesArray = document.createNestedArray("remotes");
   const auto *records = remoteService_.repository().Records();
-  for (size_t index = 0; index < 20; ++index) {
+  for (size_t index = 0; index < remotes::kMaxRemotes; ++index) {
     if (records[index].slot == 0) continue;
     JsonObject entry = remotesArray.createNestedObject();
     entry["slot"] = records[index].slot;
@@ -406,7 +407,7 @@ void WebServerService::BuildRemotesDocument(JsonDocument &document) const {
 }
 
 void WebServerService::HandleCalls() {
-  DynamicJsonDocument document(4096);
+  DynamicJsonDocument document(16384);
   BuildCallsDocument(document);
   SendJson(document);
 }
@@ -415,7 +416,7 @@ void WebServerService::BuildCallsDocument(JsonDocument &document) const {
   const uint32_t nowMs = millis();
   JsonArray callsArray = document.createNestedArray("calls");
   const auto *records = callManager_.Records();
-  for (size_t index = 0; index < 20; ++index) {
+  for (size_t index = 0; index < calls::kMaxActiveCalls; ++index) {
     if (!records[index].occupied) continue;
 
     JsonObject entry = callsArray.createNestedObject();
@@ -431,21 +432,30 @@ void WebServerService::BuildCallsDocument(JsonDocument &document) const {
     entry["responseDurationMs"] = records[index].responseDurationMs;
     entry["remoteName"] = records[index].remoteName;
     entry["bedId"] = records[index].bedId;
+    entry["wardId"] = records[index].wardId;
+    entry["createdAt"] = records[index].createdEpoch;
+    entry["lastPressedAt"] = records[index].lastPressedEpoch;
+    entry["overdue"] = records[index].overdue;
     entry["buttonType"] = static_cast<uint8_t>(records[index].buttonType);
     entry["buttonTypeName"] = RemoteButtonTypeName(records[index].buttonType);
   }
 }
 
 void WebServerService::HandleCallHistory() {
-  DynamicJsonDocument document(6144);
-  BuildCallHistoryDocument(document);
+  DynamicJsonDocument document(32768);
+  BuildCallHistoryDocument(document, calls::kMaxAttendedCallHistory);
   SendJson(document);
 }
 
 void WebServerService::BuildCallHistoryDocument(JsonDocument &document) const {
+  BuildCallHistoryDocument(document, calls::kMaxAttendedCallHistory);
+}
+
+void WebServerService::BuildCallHistoryDocument(JsonDocument &document,
+                                                size_t limit) const {
   JsonArray historyArray = document.createNestedArray("history");
   const auto *records = callManager_.AttendedRecords();
-  for (size_t index = 0; index < calls::kMaxAttendedCallHistory; ++index) {
+  for (size_t index = 0; index < calls::kMaxAttendedCallHistory && index < limit; ++index) {
     if (!records[index].occupied) continue;
     JsonObject entry = historyArray.createNestedObject();
     entry["callId"] = records[index].callId;
@@ -460,6 +470,12 @@ void WebServerService::BuildCallHistoryDocument(JsonDocument &document) const {
     entry["attendedAtMs"] = records[index].attendedAtMs;
     entry["responseDurationMs"] = records[index].responseDurationMs;
     entry["pressCount"] = records[index].pressCount;
+    entry["wardId"] = records[index].wardId;
+    entry["createdAt"] = records[index].createdEpoch;
+    entry["attendedAt"] = records[index].attendedEpoch;
+    entry["overdue"] = records[index].overdue;
+    entry["attendMethod"] = calls::AttendMethodName(records[index].method);
+    entry["attendedBy"] = records[index].attendedBy;
   }
 }
 
@@ -475,7 +491,7 @@ void WebServerService::PublishTelemetryTopics(
     mqttService_.PublishJsonTopic(settings, "telemetry/device", document, true);
   }
   {
-    DynamicJsonDocument document(3072);
+    DynamicJsonDocument document(4096);
     BuildStatusDocument(document);
     mqttService_.PublishJsonTopic(settings, "telemetry/status", document, true);
   }
@@ -491,19 +507,19 @@ void WebServerService::PublishTelemetryTopics(
                                   true);
   }
   {
-    DynamicJsonDocument document(4096);
+    DynamicJsonDocument document(12288);
     BuildRemotesDocument(document);
     mqttService_.PublishJsonTopic(settings, "telemetry/remotes", document, true);
   }
   {
-    DynamicJsonDocument document(4096);
+    DynamicJsonDocument document(16384);
     BuildCallsDocument(document);
     mqttService_.PublishJsonTopic(settings, "telemetry/calls/active", document,
                                   true);
   }
   {
     DynamicJsonDocument document(6144);
-    BuildCallHistoryDocument(document);
+    BuildCallHistoryDocument(document, 10);   // MQTT: the last 10; the app keeps the rest
     mqttService_.PublishJsonTopic(settings, "telemetry/calls/history", document,
                                   true);
   }

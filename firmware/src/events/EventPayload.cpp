@@ -20,6 +20,8 @@ const char *EventTypeName(SystemEventType type) {
       return "device_online";
     case SystemEventType::kDeviceHealth:
       return "device_health";
+    case SystemEventType::kCallOverdue:
+      return "call_overdue";
     default:
       return "unknown";
   }
@@ -29,6 +31,12 @@ void WriteEventPayload(JsonObject document, const SystemEvent &event) {
   if (event.callId[0] != '\0') document["callId"] = event.callId;
   if (event.remoteName[0] != '\0') document["remoteName"] = event.remoteName;
   if (event.bedId[0] != '\0') document["bedId"] = event.bedId;
+  if (event.wardId[0] != '\0') document["wardId"] = event.wardId;
+  if (event.attendedBy[0] != '\0') document["attendedBy"] = event.attendedBy;
+  if (event.attendMethod != nullptr) document["attendMethod"] = event.attendMethod;
+  if (event.epoch != 0) document["at"] = event.epoch;
+  if (event.callEpoch != 0) document["callAt"] = event.callEpoch;
+  if (event.responseSeconds != 0) document["responseSeconds"] = event.responseSeconds;
   if (event.message[0] != '\0') document["message"] = event.message;
   if (event.remoteSlot != 0) document["remoteSlot"] = event.remoteSlot;
   if (event.repeatCount != 0) document["repeatCount"] = event.repeatCount;

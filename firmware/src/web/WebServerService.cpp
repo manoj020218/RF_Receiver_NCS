@@ -63,6 +63,11 @@ bool WebServerService::Begin() {
   server.on("/api/v1/calls/history", HTTP_GET,
             [this]() { HandleCallHistory(); });
   server.on("/api/v1/calls/attend", HTTP_POST, [this]() { HandleCallAttend(); });
+  server.on("/api/v1/nurse/settings", HTTP_GET, [this]() { HandleNurseSettingsGet(); });
+  server.on("/api/v1/nurse/settings", HTTP_PUT, [this]() { HandleNurseSettingsPut(); });
+  server.on("/api/v1/time", HTTP_GET, [this]() { HandleTimeGet(); });
+  server.on("/api/v1/time", HTTP_POST, [this]() { HandleTimePost(); });
+  server.on("/api/v1/relay/test", HTTP_POST, [this]() { HandleRelayTest(); });
   server.on("/api/v1/network", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
   server.on("/api/v1/ota/status", HTTP_GET, [this]() { HandleOtaStatus(); });
   server.on("/api/v1/ota/cloud", HTTP_POST, [this]() { HandleOtaCloud(); });

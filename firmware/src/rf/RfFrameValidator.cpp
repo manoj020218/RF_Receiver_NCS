@@ -13,6 +13,9 @@ ValidationResult RfFrameValidator::PushFrame(const DecodedRfFrame &frame,
 
   if (hasLastAccepted_ && frame.SameCode(lastAccepted_) &&
       nowMs - lastAcceptedAtMs_ < settings_.pressDebounceMs) {
+    // Sliding window: a held button keeps sending, so one hold = one accepted
+    // press followed by repeats (the hold-to-attend timer relies on this).
+    lastAcceptedAtMs_ = nowMs;
     result.status = ValidationStatus::kRepeatedPress;
     return result;
   }

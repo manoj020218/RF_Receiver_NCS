@@ -1,15 +1,20 @@
 #include "calls/AttendedCallHistoryRepository.h"
 
+#include <Arduino.h>
+
 namespace calls {
 
 namespace {
 
 constexpr char kAttendedCallHistoryPath[] = "/attended_calls.bin";
+constexpr uint32_t kHistoryVersion = 2;   // 2: 50 entries, ward, epoch, method (0.2.0)
 
 struct AttendedCallHistoryBlob {
   uint32_t version;
   AttendedCallRecord records[kMaxAttendedCallHistory];
 };
+
+AttendedCallHistoryBlob gBlob{};   // static: too big for the loop task stack
 
 }  // namespace
 
@@ -18,24 +23,25 @@ bool AttendedCallHistoryRepository::Load() {
     return true;
   }
 
-  AttendedCallHistoryBlob blob{};
-  if (!store_.ReadBytes(kAttendedCallHistoryPath, &blob, sizeof(blob)) ||
-      blob.version != 1) {
-    return false;
+  gBlob = {};
+  if (!store_.ReadBytes(kAttendedCallHistoryPath, &gBlob, sizeof(gBlob)) ||
+      gBlob.version != kHistoryVersion) {
+    Serial.println("[calls] stored history is from another version: starting empty");
+    return true;
   }
 
   for (size_t index = 0; index < kMaxAttendedCallHistory; ++index) {
-    records_[index] = blob.records[index];
+    records_[index] = gBlob.records[index];
   }
   return true;
 }
 
 bool AttendedCallHistoryRepository::Save() {
-  AttendedCallHistoryBlob blob{1, {}};
+  gBlob.version = kHistoryVersion;
   for (size_t index = 0; index < kMaxAttendedCallHistory; ++index) {
-    blob.records[index] = records_[index];
+    gBlob.records[index] = records_[index];
   }
-  return store_.WriteBytesAtomic(kAttendedCallHistoryPath, &blob, sizeof(blob));
+  return store_.WriteBytesAtomic(kAttendedCallHistoryPath, &gBlob, sizeof(gBlob));
 }
 
 bool AttendedCallHistoryRepository::Append(const AttendedCallRecord &record) {
