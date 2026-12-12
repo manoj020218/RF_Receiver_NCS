@@ -3,6 +3,7 @@ import { FiBell, FiBellOff, FiCheck, FiRepeat, FiUser, FiWifi, FiWifiOff } from 
 
 import { alarmMutedUntil, muteAlarm, unlockAlarmSound, unmuteAlarm } from "./alarm";
 import { sortCalls } from "./alerts";
+import { refreshWatch } from "./backgroundAlerts";
 import { buttonTypeLabel, type Call } from "./api";
 import { ago, bedLabel, clockTime } from "./format";
 import { getMyWards, getNurseName, setMyWards, setNurseName, type SavedReceiver } from "./saved";
@@ -36,6 +37,7 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
     const next = myWards.includes(ward) ? myWards.filter((w) => w !== ward) : [...myWards, ward];
     setMy(next);
     setMyWards(receiver.deviceId, next);
+    refreshWatch();
   }
 
   async function attend(call: Call) {
@@ -43,6 +45,7 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
     setError("");
     try {
       setNurseName(nurse);
+      refreshWatch();
       await live.api.attend(call.callId, nurse.trim());
       setAttending(null);
       await live.refresh();

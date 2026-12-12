@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FiChevronRight, FiPlus, FiRadio } from "react-icons/fi";
 
 import { AddReceiverScreen } from "./AddReceiverScreen";
+import { stopWatch } from "./backgroundAlerts";
 import { useBackHandler } from "./backButton";
 import { ReceiverScreen } from "./ReceiverScreen";
 import { forgetReceiver, getLastReceiver, listReceivers, saveReceiver, setLastReceiver, type SavedReceiver } from "./saved";
@@ -48,6 +49,7 @@ export function App() {
       <ReceiverScreen
         key={view.receiver.deviceId}
         onForget={() => {
+          void stopWatch();
           const next = forgetReceiver(view.receiver.deviceId);
           setReceivers(next);
           setView(next.length ? { kind: "list" } : { kind: "add" });

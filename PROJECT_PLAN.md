@@ -286,8 +286,15 @@ Phases 2 and 7 can run in parallel once Q1–Q4 are answered.
     wards this phone follows), Beds (learn by one press, ward chips, edit/remove),
     History (response times, who and how), Settings (relay mode and test, hold and
     late times, wards, hospital Wi-Fi). Sets the receiver clock from the phone.
-  - Debug APK only. Still to do for a store release: own icon, signing key, and a
-    foreground service so the alarm rings while the app is closed.
+  - App 0.1.1: background alarm. `NurseAlertService` (foreground service, type
+    connectedDevice) polls the receiver every 3 s over Wi-Fi with the app closed or the phone
+    locked; a new/late call plays the alarm at alarm volume, vibrates and posts a notification
+    with Attend / Silence; repeat press = short reminder; "receiver not reachable" after 60 s.
+    Starts again after reboot. On by default, switch in Settings > This phone. Holds a wake
+    lock, so the nurse station phone should stay on charge.
+  - Debug APK only. Still to do for a store release: own icon and signing key. Play Store
+    needs the foreground-service declaration (connected device) and the battery exemption
+    reason.
 - **Next:**
   - the phase 1 bench measurement with your remotes;
   - then phase 3, the token display link: speech "Bed number 12" and calls scrolling bottom to top;

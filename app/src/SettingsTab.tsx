@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
+import { FiBattery, FiBell, FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
+
+import { backgroundState, backgroundSupported, backgroundWanted, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
@@ -37,6 +39,21 @@ export function SettingsTab({
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [confirmForget, setConfirmForget] = useState(false);
+  const [bgOn, setBgOn] = useState(backgroundWanted());
+  const [bgRunning, setBgRunning] = useState(false);
+  const [batteryRestricted, setBatteryRestricted] = useState(false);
+
+  // Re-read when coming back from Android's battery screen.
+  useEffect(() => {
+    const read = () =>
+      void backgroundState().then((s) => {
+        setBgRunning(Boolean(s?.running));
+        setBatteryRestricted(Boolean(s?.batteryRestricted));
+      });
+    read();
+    const t = setInterval(read, 3000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => setDraft(settings), [settings]);
   useEffect(() => {
@@ -85,6 +102,53 @@ export function SettingsTab({
 
   return (
     <>
+      {backgroundSupported() ? (
+        <>
+          <div className="sb-sec">
+            <h3>This phone</h3>
+          </div>
+          <div className="sb-card nc-pad">
+            <div className="nc-toggle">
+              <span>
+                <FiBell size={13} style={{ verticalAlign: -2, marginRight: 6 }} />
+                Ring when the app is closed
+              </span>
+              <button
+                aria-checked={bgOn}
+                aria-label="Ring when the app is closed"
+                className={`sb-switch ${bgOn ? "on" : ""}`}
+                onClick={() => {
+                  setBgOn(!bgOn);
+                  void setBackgroundWanted(!bgOn);
+                }}
+                role="switch"
+                type="button"
+              />
+            </div>
+            <div className="nc-hint">
+              {bgOn
+                ? bgRunning
+                  ? "Listening in the background: a new call rings the alarm even with the phone locked or on silent. Keep the phone charging at the nurse station."
+                  : "Starting…"
+                : "Off: calls ring only while the app is open on screen."}
+            </div>
+            {bgOn && batteryRestricted ? (
+              <>
+                <div className="nc-error">Battery saving may stop the alarm after a while. Allow the app to run in the background.</div>
+                <button className="sb-btn ghost" onClick={openBatterySettings} type="button">
+                  <FiBattery size={14} /> Allow background running
+                </button>
+              </>
+            ) : null}
+            {bgOn && !bgRunning ? (
+              <button className="sb-btn ghost" onClick={refreshWatch} style={{ marginTop: 8 }} type="button">
+                Start listening again
+              </button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+
       <div className="sb-sec">
         <h3>Siren / strobe relay</h3>
       </div>

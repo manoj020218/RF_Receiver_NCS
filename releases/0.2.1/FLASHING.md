@@ -24,7 +24,7 @@ learn them again.
 
 ## Demo with the phone app
 
-1. Install `JenixNurseCall-0.1.0-debug.apk` on the phone (allow notifications when asked).
+1. Install `JenixNurseCall-0.1.1-debug.apk` on the phone (allow notifications when asked).
 2. Join the receiver's Wi-Fi `JNX-RFNC-xxxx`, open the app, tap **Connect to receiver**.
 3. Beds > **Add a bed button**: type the bed number, tap Next, press the remote once.
 4. Settings: the relay is "Short pulse", 0.2 s, 1 pulse. Tap **Test relay now**: the
@@ -53,3 +53,6 @@ learn them again.
 - Whether any remote model pauses longer than 0.7 s between frames during a hold. If one
   does, the hold breaks into separate presses; raise `kEv1527PressGapMs` in
   `src/app/AppControllerEvents.cpp`.
+7. Close the app (swipe it away) and lock the phone. Press the remote: the phone rings at
+   alarm volume (also on silent) and shows "Bed N is calling" with **Attend**. Settings >
+   This phone: if it says battery saving may stop the alarm, tap "Allow background running".

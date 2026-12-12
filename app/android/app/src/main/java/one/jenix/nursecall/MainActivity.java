@@ -12,7 +12,7 @@ public class MainActivity extends BridgeActivity {
     private Network boundWifi;
 
     /**
-     * The bell's hotspot (JENIX-SCHOOL-BELL) has no internet. Many phones then send app traffic
+     * The receiver hotspot (JNX-RFNC-xxxx) has no internet. Many phones then send app traffic
      * over mobile data, so 192.168.4.1 cannot be reached although the phone shows the Wi-Fi as
      * connected. While the phone is on a Wi-Fi without internet, route this app through that Wi-Fi.
      * Same approach as the Jenix Pixel app.
@@ -24,7 +24,7 @@ public class MainActivity extends BridgeActivity {
             if (!internet && !network.equals(boundWifi)) {
                 if (connectivity.bindProcessToNetwork(network)) {
                     boundWifi = network;
-                    android.util.Log.i("JenixWifi", "Wi-Fi without internet: app routed through it (bell hotspot)");
+                    android.util.Log.i("JenixWifi", "Wi-Fi without internet: app routed through it (receiver hotspot)");
                 }
             } else if (internet && network.equals(boundWifi)) {
                 connectivity.bindProcessToNetwork(null);
@@ -43,8 +43,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(WifiScanPlugin.class);
         registerPlugin(RingerModePlugin.class);
+        registerPlugin(NurseAlertPlugin.class);
         super.onCreate(savedInstanceState);
         connectivity = getSystemService(ConnectivityManager.class);
         try {

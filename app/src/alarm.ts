@@ -2,6 +2,8 @@ import { Capacitor } from "@capacitor/core";
 import { Haptics } from "@capacitor/haptics";
 import { LocalNotifications } from "@capacitor/local-notifications";
 
+import { muteBackground } from "./backgroundAlerts";
+
 /**
  * Nurse alert on the phone: a two-tone alarm (generated, no sound files), a long
  * vibration and an Android notification. Plays even when the phone is on silent,
@@ -74,10 +76,12 @@ function vibrate(pattern: number[]): void {
 
 export function muteAlarm(minutes: number): void {
   mutedUntil = Date.now() + minutes * 60_000;
+  muteBackground(minutes);
 }
 
 export function unmuteAlarm(): void {
   mutedUntil = 0;
+  muteBackground(0);
 }
 
 export function alarmMutedUntil(): number {

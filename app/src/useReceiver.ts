@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { alarmLevel, diffCalls, forMyWards } from "./alerts";
-import { notify, playAlarm } from "./alarm";
+import { notify, playAlarm, prepareNotifications } from "./alarm";
+import { backgroundActive, watchReceiver } from "./backgroundAlerts";
 import { buttonTypeLabel, HOTSPOT_HOST, receiverApi, type Call, type ReceiverApi, type Status } from "./api";
 import { bedLabel, phoneTzMinutes } from "./format";
 import { getMyWards, saveReceiver, type SavedReceiver } from "./saved";
@@ -45,9 +46,10 @@ export function useReceiver(saved: SavedReceiver) {
 
       const alerts = forMyWards(diffCalls(previous.current, nextCalls), getMyWards(savedRef.current.deviceId));
       previous.current = nextCalls;
-      const level = alarmLevel(alerts);
+      // With the background watch on, the service rings (once) for the app too.
+      const level = backgroundActive() ? "none" : alarmLevel(alerts);
       if (level !== "none") playAlarm(level);
-      for (const alert of alerts) {
+      for (const alert of backgroundActive() ? [] : alerts) {
         const bed = bedLabel(alert.call.bedId, alert.call.remoteName);
         const ward = alert.call.wardId ? ` · ${alert.call.wardId}` : "";
         if (alert.kind === "new") void notify(`${bed} is calling`, `${buttonTypeLabel(alert.call.buttonType)}${ward}`);
@@ -59,6 +61,7 @@ export function useReceiver(saved: SavedReceiver) {
       if (lanIp && lanIp !== savedRef.current.lanIp) {
         savedRef.current = { ...savedRef.current, lanIp };
         saveReceiver(savedRef.current);
+        void watchReceiver(savedRef.current, current);
       }
       if (current !== savedRef.current.host) {
         savedRef.current = { ...savedRef.current, host: current };
@@ -92,6 +95,12 @@ export function useReceiver(saved: SavedReceiver) {
       }
     }
   }, []);
+
+  // Keep the background watch on this receiver and its working address.
+  useEffect(() => {
+    prepareNotifications();
+    void watchReceiver(savedRef.current, host);
+  }, [host]);
 
   useEffect(() => {
     let stopped = false;
