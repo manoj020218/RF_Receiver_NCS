@@ -71,7 +71,25 @@ export function SettingsTab({
     if (!settings) void reload();
   }, [settings, reload]);
 
-  if (!draft) return <div className="sb-empty">{live.link === "offline" ? "Receiver not reachable." : "Loading settings…"}</div>;
+  if (!draft)
+    return (
+      <>
+        <div className="sb-empty">{live.link === "offline" ? "Receiver not reachable." : "Loading settings…"}</div>
+        <div className="sb-danger">
+          <h4>Remove from this phone</h4>
+          <p>For a receiver that was replaced or moved. You can add it again later.</p>
+          {confirmForget ? (
+            <button className="sb-btn danger" onClick={onForget} type="button">
+              <FiTrash2 size={14} /> Yes, remove
+            </button>
+          ) : (
+            <button className="sb-btn ghost" onClick={() => setConfirmForget(true)} type="button">
+              Remove receiver from this phone
+            </button>
+          )}
+        </div>
+      </>
+    );
 
   const relay = draft.relay;
   const setRelay = (patch: Partial<NurseSettings["relay"]>) => setDraft({ ...draft, relay: { ...relay, ...patch } });

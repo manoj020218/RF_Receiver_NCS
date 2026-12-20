@@ -85,7 +85,7 @@ export const MODES: Record<ServiceMode, ModeInfo> = {
     area: "Floor",
     areas: "Floors",
     areaExample: "e.g. 1st floor, Wing B",
-    staff: "staff",
+    staff: "staff member",
     staffExample: "e.g. Ravi",
     caller: "guest",
     buttons: [11, 12, 7, 5, 4, 1, 9, 8],

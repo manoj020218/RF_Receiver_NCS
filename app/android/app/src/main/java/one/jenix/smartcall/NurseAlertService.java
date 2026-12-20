@@ -82,6 +82,8 @@ public class NurseAlertService extends Service {
     private Map<String, int[]> known = null;
     private int failures = 0;
     private int hostIndex = 0;
+    /** Address whose /device answered with this receiver's ID (another receiver may sit at 192.168.4.1). */
+    private String verifiedHost = null;
     private long offlineSince = 0;
     private boolean offlineNotified = false;
 
@@ -209,6 +211,12 @@ public class NurseAlertService extends Service {
         String host = hosts.get(hostIndex % hosts.size());
         JSONArray calls;
         try {
+            if (!host.equals(verifiedHost)) {
+                String id = new JSONObject(http("GET", host, "/api/v1/device", null, 2500)).optString("deviceId", "");
+                String want = prefs(this).getString("deviceId", "");
+                if (!want.isEmpty() && !want.equals(id)) throw new java.io.IOException("other receiver at " + host);
+                verifiedHost = host;
+            }
             calls = new JSONObject(http("GET", host, "/api/v1/calls/active", null, 2500)).optJSONArray("calls");
             if (calls == null) calls = new JSONArray();
         } catch (Exception e) {

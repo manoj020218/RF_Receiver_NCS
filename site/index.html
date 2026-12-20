@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jenix SmartCall</title>
+<meta name="claude:search" content="Marketing website for Jenix SmartCall, a wireless call button and alert system for hospitals, hotels, restaurants and offices. Shows real app screenshots for each mode, how the system works, features and what comes in the kit. Product landing page with a navy hero, phone mock-ups and a mode switcher.">
+<meta name="description" content="Jenix SmartCall: wireless call buttons with instant alerts on staff phones. One system for hospitals, hotels, restaurants and offices. Works without internet.">
+<meta property="og:title" content="Jenix SmartCall — One touch for Nurse, Waiter, Peon">
+<meta property="og:image" content="img/og.jpg">
+<link rel="icon" href="img/icon.png">
+<link rel="artifact-thumbnail" href="img/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--navy:#16233f;--navy2:#0f1a31;--red:#e5484d;--green:#2fb87e;--amber:#f5a623;
+--bg:light-dark(#ffffff,#0e1526);--soft:light-dark(#f3f5f9,#152038);--ink:light-dark(#101828,#eef2f8);--muted:light-dark(#5b6576,#a7b1c4);--line:light-dark(#e3e7ef,#25324d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}
+h1{font-size:clamp(38px,6vw,64px);letter-spacing:-.02em}
+h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.01em}
+h3{font-size:20px}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
+.band{padding-block:clamp(48px,7vw,104px)}
+nav{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;border-bottom:1px solid #ffffff14}
+nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;text-decoration:none}
+nav .brand img{width:34px;height:34px;border-radius:9px}
+nav .links{display:flex;gap:22px;margin-left:auto;font-weight:500;font-size:15px}
+nav .links a{text-decoration:none;opacity:.85}
+nav .links a:hover{opacity:1}
+@media(max-width:720px){nav .links a:not(.cta){display:none}}
+.cta{display:inline-flex;align-items:center;gap:8px;background:var(--red);color:#fff;border-radius:12px;padding:10px 18px;font-weight:600;text-decoration:none;min-height:44px}
+.cta.ghost{background:transparent;border:1.5px solid #ffffff55}
+.cta:focus-visible,.mode-tabs button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hero{background:var(--navy);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;padding-block:clamp(40px,6vw,88px) 0}
+.hero p.lead{font-size:clamp(18px,2vw,21px);color:#cdd6e6;margin:20px 0 28px;max-width:34em}
+.hero .tag{color:var(--amber);font-weight:600;font-size:18px;margin-bottom:14px}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero .facts{display:flex;gap:28px;flex-wrap:wrap;margin:36px 0 clamp(40px,6vw,88px);color:#cdd6e6;font-size:15px}
+.hero .facts b{display:block;color:#fff;font-size:26px;font-weight:800}
+.phones{position:relative;height:clamp(440px,52vw,640px);align-self:end}
+.phone{position:absolute;width:clamp(200px,22vw,290px);border-radius:34px;background:#0b1222;padding:9px;box-shadow:0 30px 60px -20px #000a}
+.phone img{border-radius:26px}
+.phones .p1{left:2%;bottom:-60px;transform:rotate(-5deg)}
+.phones .p2{right:4%;bottom:-20px;transform:rotate(4deg)}
+.pill{position:absolute;background:#fff;color:var(--navy);border-radius:14px;padding:10px 14px;font-weight:600;font-size:14px;box-shadow:0 12px 30px -10px #0008;display:flex;gap:10px;align-items:center}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 5px #e5484d33}
+.pill.a{top:12%;left:40%}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.phones{height:420px}.pill.a{left:30%}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:40px}
+.step{background:var(--soft);border-radius:20px;padding:22px}
+.step svg{width:56px;height:56px;margin-bottom:14px}
+.step p{color:var(--muted);font-size:15.5px;margin-top:6px}
+.step b.n{color:var(--red);font-size:14px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.sub{color:var(--muted);font-size:19px;margin-top:14px;max-width:40em}
+.modes{background:var(--soft)}
+.mode-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:32px 0 28px}
+.mode-tabs button{font:inherit;font-weight:600;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:10px 20px;min-height:44px;cursor:pointer}
+.mode-tabs button[aria-selected=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.mode{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:40px;align-items:center}
+.mode ul{padding:0;margin:20px 0 0;list-style:none;display:grid;gap:12px}
+.mode li{display:flex;gap:12px;align-items:flex-start}
+.mode li::before{content:"";flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/14px no-repeat}
+.mode .words{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.mode .words span{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--muted)}
+.mode .words b{color:var(--ink)}
+.shots{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.shots figure{flex:0 0 clamp(190px,30%,250px);margin:0;scroll-snap-align:start}
+.shots img{border-radius:22px;border:7px solid #0b1222;box-shadow:0 18px 40px -22px #0007}
+.shots figcaption{font-size:14px;color:var(--muted);margin-top:10px;text-align:center}
+@media(max-width:860px){.mode{grid-template-columns:minmax(0,1fr)}}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 36px;margin-top:40px}
+.feat h3{font-size:19px;margin-bottom:6px}
+.feat p{color:var(--muted);font-size:16px}
+.feat .ic{width:42px;height:42px;border-radius:12px;background:var(--navy);display:grid;place-items:center;margin-bottom:14px}
+.feat .ic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:900px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.feats{grid-template-columns:minmax(0,1fr)}}
+.kit{background:var(--navy);color:#fff}
+.kit .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:36px}
+.kit .item{border:1px solid #ffffff22;border-radius:20px;padding:22px;background:#ffffff08}
+.kit .item p{color:#c3cde0;font-size:15.5px;margin-top:6px}
+.kit .item svg{width:64px;height:64px;margin-bottom:12px}
+@media(max-width:900px){.kit .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.kit .grid{grid-template-columns:minmax(0,1fr)}}
+.contact .box{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:center;background:var(--soft);border-radius:28px;padding:clamp(24px,4vw,52px)}
+.contact dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;font-size:16px}
+.contact dt{color:var(--muted)}
+.contact dd{margin:0;font-weight:600}
+@media(max-width:800px){.contact .box{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;padding-block:28px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/icon.png" alt="">Jenix SmartCall</a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#modes">Modes</a>
+      <a href="#features">Features</a>
+      <a href="#kit">The kit</a>
+      <a class="cta" href="#contact">Book a demo</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="tag">One touch for Nurse, Waiter, Peon</div>
+      <h1>Every call reaches the right person, in seconds.</h1>
+      <p class="lead">Jenix Smart Service Call is a wireless calling and alert system. A guest, patient or colleague presses a button; staff phones ring at once, a siren can sound, and every response is timed.</p>
+      <div class="ctas">
+        <a class="cta" href="#contact">Book a demo</a>
+        <a class="cta ghost" href="#modes">See the four modes</a>
+      </div>
+      <div class="facts">
+        <div><b>4 modes</b>hospital, hotel, restaurant, office</div>
+        <div><b>32 buttons</b>per receiver</div>
+        <div><b>No internet</b>needed: runs on local Wi-Fi</div>
+      </div>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone p1"><img src="img/hospital-1-calls.webp" alt=""></div>
+      <div class="phone p2"><img src="img/restaurant-1-calls.webp" alt=""></div>
+      <div class="pill a"><i></i>Table 8 is calling · Waiter</div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">No wiring to each bed or table. The buttons are wireless; the receiver sits on the wall and talks to staff phones over your Wi-Fi.</p>
+    <div class="steps">
+      <div class="step">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="#16233f"/><circle cx="32" cy="34" r="12" fill="#e5484d"/><circle cx="28" cy="30" r="4" fill="#ffffff66"/></svg>
+        <b class="n">Step 1</b><h3>Press the button</h3><p>At the bed, table, room or desk. Each button can mean something: waiter, bill, water, SOS, laundry.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 64 64"><rect x="12" y="14" width="40" height="36" rx="8" fill="#16233f"/><circle cx="24" cy="32" r="4" fill="#2fb87e"/><rect x="32" y="27" width="14" height="4" rx="2" fill="#ffffff88"/><rect x="32" y="34" width="10" height="4" rx="2" fill="#ffffff55"/><path d="M44 8q6 6 0 12M50 4q10 10 0 20" stroke="#f5a623" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+        <b class="n">Step 2</b><h3>The receiver hears it</h3><p>Over 433 MHz radio, through walls. It opens the call, counts repeat presses and can switch a siren or strobe.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 64 64"><rect x="18" y="6" width="28" height="52" rx="6" fill="#16233f"/><rect x="22" y="13" width="20" height="14" rx="3" fill="#e5484d"/><rect x="22" y="31" width="20" height="6" rx="2" fill="#ffffff55"/><rect x="22" y="40" width="20" height="6" rx="2" fill="#ffffff33"/></svg>
+        <b class="n">Step 3</b><h3>Staff phones ring</h3><p>A loud alarm and notification within seconds, even with the app closed or the phone on silent.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#2fb87e"/><path d="M20 33l8 8 16-17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <b class="n">Step 4</b><h3>Attended and timed</h3><p>One tap in the app, a 2-second hold on the button, or a Cancel button. Response time goes into the history.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band modes" id="modes">
+  <div class="wrap">
+    <h2>One system, four modes</h2>
+    <p class="sub">Pick the mode once. The receiver and every phone switch their words: beds become tables, nurses become waiters. Same hardware, same app.</p>
+    <div class="mode-tabs" role="tablist" id="tabs"></div>
+    <div id="mode"></div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>Built for busy floors</h2>
+    <div class="feats" id="feats"></div>
+  </div>
+</section>
+
+<section class="band kit" id="kit">
+  <div class="wrap">
+    <h2>What comes in the kit</h2>
+    <p class="sub" style="color:#c3cde0">Install in an afternoon: mount the receiver, stick the buttons, pair each one from the app with a single press.</p>
+    <div class="grid">
+      <div class="item">
+        <svg viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="36" rx="8" fill="#fff"/><circle cx="24" cy="32" r="4" fill="#2fb87e"/><rect x="32" y="27" width="14" height="4" rx="2" fill="#16233f55"/><rect x="32" y="34" width="10" height="4" rx="2" fill="#16233f33"/></svg>
+        <h3>SmartCall receiver</h3><p>Wall unit with 433 MHz radio, Wi-Fi and Bluetooth setup, relay output for a siren or strobe. Updates from the phone.</p>
+      </div>
+      <div class="item">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#fff"/><circle cx="32" cy="32" r="12" fill="#e5484d"/></svg>
+        <h3>Call buttons</h3><p>Wireless, battery powered. Single buttons for beds and desks, 4-button bells for tables: Waiter, Bill, Water, Cancel.</p>
+      </div>
+      <div class="item">
+        <svg viewBox="0 0 64 64"><rect x="18" y="6" width="28" height="52" rx="6" fill="#fff"/><rect x="22" y="13" width="20" height="14" rx="3" fill="#e5484d"/></svg>
+        <h3>Jenix SmartCall app</h3><p>Free Android app for every staff phone. Calls, buttons, history and settings, with no account or server.</p>
+      </div>
+      <div class="item">
+        <svg viewBox="0 0 64 64"><path d="M22 40h20l-3-18a7 7 0 0 0-14 0z" fill="#fff"/><rect x="18" y="40" width="28" height="6" rx="3" fill="#fff"/><path d="M12 22q-4 8 0 16M52 22q4 8 0 16" stroke="#f5a623" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+        <h3>Siren or strobe (optional)</h3><p>Switched by the receiver's relay for each new, repeated or late call, so nobody misses one.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band contact" id="contact">
+  <div class="wrap">
+    <div class="box">
+      <div>
+        <h2>See it working at your site</h2>
+        <p class="sub">We bring a receiver and a few buttons, set up a mode for your floor and show the alerts on your own phones.</p>
+      </div>
+      <dl>
+        <dt>Company</dt><dd>Jenix India</dd>
+        <dt>Phone</dt><dd>To be added</dd>
+        <dt>Email</dt><dd>To be added</dd>
+        <dt>App</dt><dd>Jenix SmartCall on Google Play (coming soon)</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© Jenix India · Jenix Smart Service Call and Wireless Calling and Alert System</span>
+    <span>App screens show sample data.</span>
+  </div>
+</footer>
+
+<script>
+{
+const MODES = [
+  {id:"hospital", label:"Hospital", title:"Nurse call from every bed",
+   points:["Nurse call, SOS and toilet-help buttons at each bed","Calls grouped by ward; each phone follows its own wards","Late-call alarm and a siren or strobe at the nurse station","Response time for every call, ready for audits"],
+   words:["Bed","Ward","Nurse"], shots:["hospital-1-calls","hospital-2-buttons","hospital-3-history"]},
+  {id:"hotel", label:"Hotel", title:"Room service at the press of a button",
+   points:["Room service, laundry and housekeeping buttons in every room","Calls grouped by floor for the right team","Guests get help without phoning the front desk","See which requests took longest, and who answered"],
+   words:["Room","Floor","Staff"], shots:["hotel-1-calls","hotel-2-buttons","hotel-3-history"]},
+  {id:"restaurant", label:"Restaurant", title:"Call the waiter, ask for the bill",
+   points:["4-button table bells: Waiter, Bill, Water, Cancel","Cancel closes the table's call when the customer is served","Sections like Ground floor and Terrace for each waiter's phone","Faster table turns and fewer waving hands"],
+   words:["Table","Section","Waiter"], shots:["restaurant-1-calls","restaurant-2-buttons","restaurant-4-attend"]},
+  {id:"office", label:"Office", title:"Call the peon for tea, water or cleaning",
+   points:["A button at each desk or cabin: peon call, tea or coffee, water, cleaning","Calls grouped by department","No more shouting or ringing the intercom","History shows how quickly requests are served"],
+   words:["Desk","Department","Peon"], shots:["office-1-calls","office-2-buttons","office-3-history"]}
+];
+const CAPS = {calls:"Open calls", buttons:"Call buttons", history:"Response history", attend:"Attend in one tap"};
+const FEATS = [
+  ["Rings with the app closed","A background alarm keeps listening with the phone locked or on silent.","M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"],
+  ["Works without internet","Phones talk to the receiver on your own Wi-Fi. No account, no monthly server.","M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"],
+  ["Late-call reminders","A call not attended in 3 minutes rings again and turns red.","M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18"],
+  ["Attend three ways","Tap Attend in the app, hold the button for 2 seconds, or press Cancel.","M5 12l5 5L20 7"],
+  ["Response-time history","Who attended, how long it took, and how many calls ran late.","M4 19V5M4 19h16M8 15l3-4 3 2 5-6"],
+  ["Setup in minutes","Bluetooth Wi-Fi setup, one-press button pairing and firmware updates from the phone.","M12 3v4M12 17v4M3 12h4M17 12h4M6 6l3 3M15 15l3 3M6 18l3-3M15 9l3-3"]
+];
+const tabs = document.getElementById("tabs"), box = document.getElementById("mode");
+tabs.innerHTML = MODES.map(m => `<button role="tab" id="tab-${m.id}" aria-selected="false" data-id="${m.id}">${m.label}</button>`).join("");
+function show(id) {
+  const m = MODES.find(x => x.id === id) || MODES[2];
+  for (const b of tabs.children) b.setAttribute("aria-selected", b.dataset.id === m.id);
+  box.innerHTML = `<div class="mode"><div><h3 style="font-size:clamp(24px,3vw,32px)">${m.title}</h3><ul>${m.points.map(p => `<li>${p}</li>`).join("")}</ul>
+    <div class="words">${["Place","Group","Staff"].map((k,i) => `<span>${k}: <b>${m.words[i]}</b></span>`).join("")}</div></div>
+    <div class="shots">${m.shots.map(s => `<figure><img loading="lazy" src="img/${s}.webp" alt="${m.label} mode: ${CAPS[s.split("-").pop()]}"><figcaption>${CAPS[s.split("-").pop()]}</figcaption></figure>`).join("")}</div></div>`;
+}
+tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(b.dataset.id); });
+tabs.addEventListener("keydown", e => {
+  if (!["ArrowLeft","ArrowRight"].includes(e.key)) return;
+  const i = MODES.findIndex(m => tabs.querySelector('[aria-selected="true"]').dataset.id === m.id);
+  const n = MODES[(i + (e.key === "ArrowRight" ? 1 : MODES.length - 1)) % MODES.length];
+  show(n.id); document.getElementById("tab-" + n.id).focus();
+});
+show("restaurant");
+document.getElementById("feats").innerHTML = FEATS.map(([t,d,p]) => `<div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><path d="${p}"/></svg></div><h3>${t}</h3><p>${d}</p></div>`).join("");
+}
+</script>
+</body>
+</html>

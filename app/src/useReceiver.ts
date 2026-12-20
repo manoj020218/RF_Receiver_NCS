@@ -30,6 +30,8 @@ export function useReceiver(saved: SavedReceiver) {
   const savedRef = useRef(saved);
   const hostRef = useRef(host);
   hostRef.current = host;
+  /** Addresses checked to be this receiver (its /device ID): another receiver can answer at 192.168.4.1. */
+  const verified = useRef(new Set<string>());
 
   const api: ReceiverApi = useMemo(() => receiverApi(host), [host]);
 
@@ -37,6 +39,11 @@ export function useReceiver(saved: SavedReceiver) {
     const current = hostRef.current;
     const client = receiverApi(current);
     try {
+      if (!verified.current.has(current)) {
+        const device = await client.probe();
+        if (device.deviceId !== savedRef.current.deviceId) throw new Error(`another receiver (${device.deviceId}) at ${current}`);
+        verified.current.add(current);
+      }
       const [nextStatus, nextCalls] = await Promise.all([client.status(), client.calls()]);
       if (hostRef.current !== current) return;
       failures.current = 0;
