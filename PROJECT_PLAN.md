@@ -311,7 +311,7 @@ Phases 2 and 7 can run in parallel once Q1–Q4 are answered.
   late reminder all OK. Background alarm rings with the app closed **only after** Autostart ON, battery
   "No restrictions" and the app locked in Recents: MIUI "clear all" (OneKeyClean) kills the app and its
   foreground service otherwise. The app shows these steps on Xiaomi/Oppo/Vivo/Realme/Huawei phones;
-  **put them in the customer installation guide.** Reinstalling the app also stops the service (~1 min to restart).
+  **put them in the customer installation guide.** Confirmed: with Autostart on but not locked, "clear all" delays alerts ~70 s (service restart); locked in Recents = rings immediately after "clear all". Reinstalling the app also stops the service (~1 min to restart).
 - **Next:**
   - then phase 3, the token display link: speech "Bed number 12" and calls scrolling bottom to top;
   - the receiver PCB (phase 7) can start in parallel. It needs a pull-down on GPIO7 so the

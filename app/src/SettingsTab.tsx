@@ -168,7 +168,7 @@ export function SettingsTab({
                 <ol>
                   <li>Turn on <b>Autostart</b> for SmartCall (button below).</li>
                   <li>Battery saver: <b>No restrictions</b> (button above).</li>
-                  <li>In Recents, pull SmartCall down (or long-press it) and tap the <b>lock</b>, so “clear all” does not stop the alarm.</li>
+                  <li>Open Recents, <b>long-press the SmartCall card</b> and tap the <b>padlock</b> (Xiaomi: or Security › gear › Boost speed › Lock apps). Then “clear all” never stops the alarm.</li>
                 </ol>
                 <button className="sb-btn ghost" onClick={openAutostartSettings} type="button">
                   Open Autostart settings
