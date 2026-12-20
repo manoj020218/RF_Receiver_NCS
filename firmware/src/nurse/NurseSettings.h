@@ -31,7 +31,7 @@ struct NurseSettings {
   bool relayOnRepeat = true;     // patient pressed again
   bool relayOnOverdue = true;    // nobody attended in overdueMinutes
 
-  uint8_t holdAttendSeconds = 10;   // hold the bed button this long to attend; 0 = off
+  uint8_t holdAttendSeconds = 2;    // hold the bed button this long to attend; 0 = off (0.2.2: was 10; bench 2026-12-20)
   uint8_t overdueMinutes = 3;       // 0 = no overdue reminder
 
   int16_t tzOffsetMinutes = 330;    // India (UTC+5:30) until the app sets it

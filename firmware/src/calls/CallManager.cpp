@@ -4,6 +4,16 @@
 
 namespace calls {
 
+namespace {
+// "CALL-01-00000042" -> 42 (0 if the ID has another shape).
+uint32_t SequenceOf(const char *callId) {
+  unsigned slot = 0;
+  unsigned long seq = 0;
+  if (std::sscanf(callId, "CALL-%u-%lu", &slot, &seq) != 2) return 0;
+  return static_cast<uint32_t>(seq);
+}
+}  // namespace
+
 bool CallManager::Begin() {
   if (!repository_.Load() || !attendedHistory_.Load()) {
     return false;
@@ -18,8 +28,17 @@ bool CallManager::Begin() {
       updated.firstPressedAtMs = 0;
       updated.lastPressedAtMs = 0;
       repository_.Upsert(updated);
-      ++nextSequence_;
+      const uint32_t seq = SequenceOf(updated.callId);
+      if (seq >= nextSequence_) nextSequence_ = seq + 1;
     }
+  }
+  // Continue after the highest saved call number, so a reboot never reuses a call ID
+  // that is still in the history (bench 2026-12-20: CALL-01-00000002 came back).
+  const AttendedCallRecord *history = attendedHistory_.Records();
+  for (size_t index = 0; index < kMaxAttendedCallHistory; ++index) {
+    if (!history[index].occupied) continue;
+    const uint32_t seq = SequenceOf(history[index].callId);
+    if (seq >= nextSequence_) nextSequence_ = seq + 1;
   }
   return true;
 }

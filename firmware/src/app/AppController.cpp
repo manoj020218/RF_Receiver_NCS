@@ -195,8 +195,14 @@ void AppController::UpdateStatusLed(uint32_t nowMs) {
   const bool pulseActive =
       statusLedPulseUntilMs_ != 0 &&
       static_cast<int32_t>(statusLedPulseUntilMs_ - nowMs) > 0;
+  // Attended by hold: the onboard LED blinks fast too (0.2.2), so the nurse gets
+  // the "let go" signal even when no external LED is wired. Active low.
+  const bool confirming =
+      confirmBlinkUntilMs_ != 0 &&
+      static_cast<int32_t>(confirmBlinkUntilMs_ - nowMs) > 0;
+  const bool lit = confirming ? ((nowMs / 100) % 2) == 0 : pulseActive;
   digitalWrite(static_cast<int>(board::kBoardProfile.pins.statusLedGpio),
-               pulseActive ? LOW : HIGH);
+               lit ? LOW : HIGH);
   if (!pulseActive) {
     statusLedPulseUntilMs_ = 0;
   }

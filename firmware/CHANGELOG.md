@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2 - 2026-12-20
+
+Bench test with a real EV1527 remote and SRX882.
+- Hold-to-attend default 2 s (was 10 s). A held remote is first recognised ~0.2 s after the press,
+  so a "3 second" hold by feel lands just under 3 s; 2 s passes reliably, a patient's tap (<1 s) cannot.
+  A short hold also shrinks the time the nurse's remote blocks other beds' remotes on air.
+- Attended by hold: the onboard status LED (GPIO8) blinks fast for 2 s as well, not only the external
+  LED (GPIO5), so the "let go" signal works on boards without the external LED.
+- Call IDs continue after a restart (from the highest number in open calls and history). Before,
+  the counter restarted at 1 and a new call could reuse an ID still in the history.
+
 ## 0.2.1 - 2026-12-12
 
 For the Jenix Nurse Call phone app.
