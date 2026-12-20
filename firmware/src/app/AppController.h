@@ -51,6 +51,7 @@ class AppController {
   void HandleReceiverEvent(const rf::ReceiverEvent &event, uint32_t nowMs);
   void HandleMappedPress(const remotes::RemoteRecord &remote, uint32_t gapMs,
                          uint32_t nowMs);
+  void CancelCallsFor(const remotes::RemoteRecord &remote, uint32_t nowMs);
   void CheckHold(uint32_t nowMs);
   void FinishPress(uint32_t nowMs);
   void TickNurse(uint32_t nowMs);

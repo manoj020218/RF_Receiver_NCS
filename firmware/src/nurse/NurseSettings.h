@@ -19,6 +19,10 @@ enum class RelayMode : uint8_t {
 
 const char *RelayModeName(RelayMode mode);
 
+/* What the system is used for (0.3.0). Only wording changes; behaviour is the same. */
+enum class ServiceMode : uint8_t { kHospital = 0, kHotel = 1, kRestaurant = 2, kOffice = 3 };
+const char *ServiceModeName(ServiceMode mode);
+
 /* Nurse-call behaviour, set from the app or the web page. Stored in NVS
  * ("nurse"), apart from the network settings so a change here never touches Wi-Fi. */
 struct NurseSettings {
@@ -47,10 +51,12 @@ class NurseSettingsStore {
   bool Apply(JsonVariantConst patch, char *error, size_t errorSize);
   void Fill(JsonObject out) const;
   void SetTzOffset(int16_t minutes);
+  ServiceMode mode() const { return mode_; }
 
  private:
   void Save() const;
   NurseSettings settings_{};
+  ServiceMode mode_ = ServiceMode::kHospital;   // NVS "nurse"/"mode"
 };
 
 }  // namespace nurse

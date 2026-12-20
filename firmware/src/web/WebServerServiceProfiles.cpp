@@ -53,29 +53,6 @@ const char *DecodeStatusName(rf::RfDecodeStatus status) {
   }
 }
 
-const char *RemoteButtonTypeName(uint8_t type) {
-  switch (static_cast<remotes::RemoteButtonType>(type)) {
-    case remotes::RemoteButtonType::kSos:
-      return "sos";
-    case remotes::RemoteButtonType::kNurseCall:
-      return "nurse_call";
-    case remotes::RemoteButtonType::kServiceCall:
-      return "service_call";
-    case remotes::RemoteButtonType::kFood:
-      return "food";
-    case remotes::RemoteButtonType::kWater:
-      return "water";
-    case remotes::RemoteButtonType::kToiletAssistance:
-      return "toilet_assistance";
-    case remotes::RemoteButtonType::kHousekeeping:
-      return "housekeeping";
-    case remotes::RemoteButtonType::kCustom:
-      return "custom";
-    default:
-      return "unknown";
-  }
-}
-
 }  // namespace
 
 void WebServerService::HandleRfProfiles() {
@@ -115,7 +92,7 @@ void WebServerService::HandleRfProfiles() {
     entry["bedId"] = records[index].bedId;
     entry["remoteButtonType"] = records[index].remoteButtonType;
     entry["remoteButtonTypeName"] =
-        RemoteButtonTypeName(records[index].remoteButtonType);
+        remotes::RemoteButtonTypeName(static_cast<remotes::RemoteButtonType>(records[index].remoteButtonType));
     entry["enabled"] = records[index].enabled;
     entry["syntheticRemoteSlot"] =
         rf::ProfileSlotToRemoteSlot(records[index].slot);

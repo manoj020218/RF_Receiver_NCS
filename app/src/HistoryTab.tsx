@@ -6,7 +6,8 @@ import { bedLabel, clockTime, dayLabel, duration } from "./format";
 import type { Live } from "./useReceiver";
 
 const METHOD: Record<AttendMethod, string> = {
-  hold: "button held at bed",
+  hold: "button held",
+  button: "Cancel button",
   app: "from app",
   web: "from web page",
   remote: "from server",

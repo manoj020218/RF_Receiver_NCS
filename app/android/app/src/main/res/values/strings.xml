@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Jenix Nurse Call</string>
-    <string name="title_activity_main">Jenix Nurse Call</string>
-    <string name="package_name">one.jenix.nursecall</string>
-    <string name="custom_url_scheme">one.jenix.nursecall</string>
+    <string name="app_name">Jenix SmartCall</string>
+    <string name="title_activity_main">Jenix SmartCall</string>
+    <string name="package_name">one.jenix.smartcall</string>
+    <string name="custom_url_scheme">one.jenix.smartcall</string>
 </resources>

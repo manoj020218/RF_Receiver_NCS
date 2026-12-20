@@ -1,3 +1,5 @@
+import { activeMode } from "./modes";
+
 /** Times from the receiver are UTC epoch seconds; shown in the receiver's time zone. */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -45,11 +47,12 @@ export function duration(ms: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 }
 
-/** Bed label for lists and alerts: "Bed 12" (or the remote's name when no bed number). */
+/** Place label for lists and alerts: "Bed 12", "Table 5", "Room 204" (or the remote's name when no number). */
 export function bedLabel(bedId: string, fallback: string): string {
+  const place = activeMode().place;
   const bed = bedId.trim();
-  if (!bed) return fallback || "Unknown bed";
-  return /^bed\b/i.test(bed) ? bed : `Bed ${bed}`;
+  if (!bed) return fallback || `Unknown ${place.toLowerCase()}`;
+  return bed.toLowerCase().startsWith(place.toLowerCase()) ? bed : `${place} ${bed}`;
 }
 
 /** Phone's time zone offset in minutes east of UTC (India: 330). */

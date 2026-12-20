@@ -19,7 +19,36 @@ enum class RemoteButtonType : uint8_t {
   kToiletAssistance,
   kHousekeeping,
   kCustom,
+  // 0.3.0 (SmartCall modes): hotel, restaurant, office buttons.
+  kCancel,        // 9: closes the open calls of its table / room / bed (no new call)
+  kBill,          // 10
+  kRoomService,   // 11
+  kLaundry,       // 12
+  kWaiter,        // 13
+  kTeaCoffee,     // 14
 };
+
+inline constexpr uint8_t kMaxButtonType = 14;
+
+inline const char *RemoteButtonTypeName(RemoteButtonType type) {
+  switch (type) {
+    case RemoteButtonType::kSos: return "sos";
+    case RemoteButtonType::kNurseCall: return "nurse_call";
+    case RemoteButtonType::kServiceCall: return "service_call";
+    case RemoteButtonType::kFood: return "food";
+    case RemoteButtonType::kWater: return "water";
+    case RemoteButtonType::kToiletAssistance: return "toilet_assistance";
+    case RemoteButtonType::kHousekeeping: return "housekeeping";
+    case RemoteButtonType::kCustom: return "custom";
+    case RemoteButtonType::kCancel: return "cancel";
+    case RemoteButtonType::kBill: return "bill";
+    case RemoteButtonType::kRoomService: return "room_service";
+    case RemoteButtonType::kLaundry: return "laundry";
+    case RemoteButtonType::kWaiter: return "waiter";
+    case RemoteButtonType::kTeaCoffee: return "tea_coffee";
+    default: return "unknown";
+  }
+}
 
 enum class RemoteEventType : uint8_t {
   kNone = 0,

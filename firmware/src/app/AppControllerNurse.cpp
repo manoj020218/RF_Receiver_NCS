@@ -5,6 +5,7 @@
 #include <Arduino.h>
 
 #include <cstdio>
+#include <cstring>
 
 #include "esp_log.h"
 
@@ -54,6 +55,12 @@ void AppController::HandleMappedPress(const remotes::RemoteRecord &remote,
   press_.lastMs = nowMs;
   press_.gapMs = gapMs;
 
+  if (remote.type == remotes::RemoteButtonType::kCancel) {
+    CancelCallsFor(remote, nowMs);   // never opens a call of its own
+    press_.callExisted = false;
+    return;
+  }
+
   const calls::ActiveCallRecord *open = callManager_.FindBySlot(remote.slot);
   if (open != nullptr) {
     // Repeat or nurse holding to attend: decided when the button is let go.
@@ -70,8 +77,31 @@ void AppController::HandleMappedPress(const remotes::RemoteRecord &remote,
   ESP_LOGI(kTag, "Call opened %s bed=%s ward=%s", created.call.callId,
            created.call.bedId, created.call.wardId);
   PublishCallEvent(events::SystemEventType::kCallActivated, created.call,
-                   "New nurse call", nowMs);
+                   "New call", nowMs);
   relay_.Trigger(nurseSettings_.settings(), nowMs);
+}
+
+void AppController::CancelCallsFor(const remotes::RemoteRecord &remote, uint32_t nowMs) {
+  // Same table / room / bed (bedId + wardId), or the other buttons of the same remote.
+  char ids[calls::kMaxActiveCalls][24]{};
+  size_t count = 0;
+  const calls::ActiveCallRecord *records = callManager_.Records();
+  for (size_t i = 0; i < calls::kMaxActiveCalls; ++i) {
+    const auto &c = records[i];
+    if (!c.occupied) continue;
+    const bool samePlace = remote.bedId[0] != '\0' && !std::strcmp(c.bedId, remote.bedId) &&
+                           !std::strcmp(c.wardId, remote.wardId);
+    if (samePlace || c.remoteId == remote.remoteId) {
+      std::snprintf(ids[count++], sizeof(ids[0]), "%s", c.callId);
+    }
+  }
+  bool any = false;
+  for (size_t i = 0; i < count; ++i) {
+    any |= AttendCall(ids[i], calls::AttendMethod::kButton, "", nowMs).type ==
+           calls::CallEventType::kAttended;
+  }
+  ESP_LOGI(kTag, "Cancel button %s: %u call(s) closed", remote.bedId, static_cast<unsigned>(count));
+  if (any) confirmBlinkUntilMs_ = nowMs + kConfirmBlinkMs;
 }
 
 void AppController::CheckHold(uint32_t nowMs) {
@@ -95,7 +125,7 @@ void AppController::FinishPress(uint32_t nowMs) {
         ESP_LOGI(kTag, "Call repeated %s count=%u", repeated.call.callId,
                  repeated.call.pressCount);
         PublishCallEvent(events::SystemEventType::kCallRepeated, repeated.call,
-                         "Patient pressed again", nowMs);
+                         "Pressed again", nowMs);
         if (nurseSettings_.settings().relayOnRepeat) {
           relay_.Trigger(nurseSettings_.settings(), nowMs);
         }

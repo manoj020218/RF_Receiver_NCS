@@ -1,3 +1,4 @@
+import { activeMode, buttonNamesJson } from "./modes";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 import { HOTSPOT_HOST } from "./api";
@@ -11,7 +12,7 @@ import { getMyWards, getNurseName, type SavedReceiver } from "./saved";
 type State = { running: boolean; enabled: boolean; batteryRestricted: boolean };
 
 type NurseAlertPlugin = {
-  start(options: { deviceId: string; hosts: string[]; wards: string[]; receiverName: string; nurseName: string }): Promise<State>;
+  start(options: { deviceId: string; hosts: string[]; wards: string[]; receiverName: string; nurseName: string; place: string; labels: string }): Promise<State>;
   stop(): Promise<State>;
   status(): Promise<State>;
   mute(options: { minutes: number }): Promise<void>;
@@ -51,7 +52,9 @@ export async function watchReceiver(receiver: SavedReceiver, host: string): Prom
       hosts,
       wards: getMyWards(receiver.deviceId),
       receiverName: receiver.name,
-      nurseName: getNurseName()
+      nurseName: getNurseName(),
+      place: activeMode().place,
+      labels: buttonNamesJson()
     });
     active = state.running || state.enabled;
   } catch {

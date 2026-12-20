@@ -4,6 +4,8 @@
  * Wi-Fi. No account, no server.
  */
 
+import { buttonName, type ServiceMode } from "./modes";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -66,7 +68,7 @@ export type Call = {
   buttonTypeName: string;
 };
 
-export type AttendMethod = "hold" | "app" | "web" | "remote" | "unknown";
+export type AttendMethod = "hold" | "app" | "web" | "remote" | "button" | "unknown";
 
 export type HistoryEntry = {
   callId: string;
@@ -108,6 +110,8 @@ export type NurseSettings = {
     onRepeat: boolean;
     onOverdue: boolean;
   };
+  /** Firmware 0.3.0+; older receivers have no mode (hospital). */
+  mode?: ServiceMode;
   holdAttendSeconds: number;
   overdueMinutes: number;
   tzOffsetMinutes: number;
@@ -120,21 +124,8 @@ export type NurseSettingsPatch = Partial<Omit<NurseSettings, "relay">> & {
 
 export type RemoteDetails = { name: string; bedId: string; wardId: string; roomId?: string; type: number };
 
-/** Button types the receiver knows (RemoteButtonType). */
-export const BUTTON_TYPES: Array<{ value: number; label: string }> = [
-  { value: 2, label: "Nurse call" },
-  { value: 1, label: "SOS / emergency" },
-  { value: 6, label: "Toilet help" },
-  { value: 5, label: "Water" },
-  { value: 4, label: "Food" },
-  { value: 3, label: "Service" },
-  { value: 7, label: "Housekeeping" },
-  { value: 8, label: "Other" }
-];
-
-export function buttonTypeLabel(value: number): string {
-  return BUTTON_TYPES.find((t) => t.value === value)?.label ?? "Call";
-}
+/** Button names follow the receiver's service mode (modes.ts). */
+export const buttonTypeLabel = (value: number): string => buttonName(value);
 
 const TIMEOUT_MS = 4000;
 
@@ -194,7 +185,24 @@ export function receiverApi(host: string) {
     relayTest: () => post<unknown>(host, "/relay/test"),
     setTime: (epoch: number, tzOffsetMinutes: number) =>
       post<TimeInfo & { changed: boolean }>(host, "/time", { epoch, tzOffsetMinutes }),
-    joinWifi: (ssid: string, password: string) => put<unknown>(host, "/network", { wifiSsid: ssid, wifiPassword: password })
+    joinWifi: (ssid: string, password: string) => put<unknown>(host, "/network", { wifiSsid: ssid, wifiPassword: password }),
+    restart: () => post<unknown>(host, "/system/restart"),
+    factoryReset: () => post<unknown>(host, "/system/factory-reset", { confirm: "RESET" }),
+    otaStatus: () => request<Record<string, unknown>>(host, "/ota/status"),
+    /** Local firmware update: the receiver checks the image and restarts (POST /update). */
+    uploadFirmware: async (file: Blob, onProgress?: (fraction: number) => void): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const form = new FormData();
+        form.append("firmware", file, "firmware.bin");
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `http://${host}/update`);
+        xhr.timeout = 120000;
+        xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+        xhr.onload = () => (xhr.status === 200 ? resolve(xhr.responseText) : reject(new ApiError(xhr.responseText || `Receiver answered ${xhr.status}`, xhr.status)));
+        xhr.onerror = () => reject(new ApiError("Upload failed. Stay near the receiver and try again."));
+        xhr.ontimeout = () => reject(new ApiError("Upload took too long."));
+        xhr.send(form);
+      })
   };
 }
 

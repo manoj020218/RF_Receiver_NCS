@@ -12,29 +12,6 @@ namespace web {
 
 namespace {
 
-const char *RemoteButtonTypeName(remotes::RemoteButtonType type) {
-  switch (type) {
-    case remotes::RemoteButtonType::kSos:
-      return "sos";
-    case remotes::RemoteButtonType::kNurseCall:
-      return "nurse_call";
-    case remotes::RemoteButtonType::kServiceCall:
-      return "service_call";
-    case remotes::RemoteButtonType::kFood:
-      return "food";
-    case remotes::RemoteButtonType::kWater:
-      return "water";
-    case remotes::RemoteButtonType::kToiletAssistance:
-      return "toilet_assistance";
-    case remotes::RemoteButtonType::kHousekeeping:
-      return "housekeeping";
-    case remotes::RemoteButtonType::kCustom:
-      return "custom";
-    default:
-      return "unknown";
-  }
-}
-
 const char *CallStatusName(calls::CallStatus status) {
   switch (status) {
     case calls::CallStatus::kActiveUnattended:
@@ -282,7 +259,7 @@ void WebServerService::BuildStatusDocument(JsonDocument &document) const {
     document["lastRfRemoteName"] = lastRfObservation_.remoteEvent.remote.name;
     document["lastRfBedId"] = lastRfObservation_.remoteEvent.remote.bedId;
     document["lastRfRemoteType"] =
-        RemoteButtonTypeName(lastRfObservation_.remoteEvent.remote.type);
+        remotes::RemoteButtonTypeName(lastRfObservation_.remoteEvent.remote.type);
   }
 }
 
@@ -324,7 +301,7 @@ void WebServerService::BuildLastRfDocument(JsonDocument &document) const {
   document["decodeStatus"] = static_cast<uint8_t>(rfEvent.decodeStatus);
   document["remoteSlot"] = remoteEvent.remote.slot;
   document["remoteName"] = remoteEvent.remote.name;
-  document["remoteType"] = RemoteButtonTypeName(remoteEvent.remote.type);
+  document["remoteType"] = remotes::RemoteButtonTypeName(remoteEvent.remote.type);
   document["siteId"] = remoteEvent.remote.siteId;
   document["wardId"] = remoteEvent.remote.wardId;
   document["roomId"] = remoteEvent.remote.roomId;
@@ -395,7 +372,7 @@ void WebServerService::BuildRemotesDocument(JsonDocument &document) const {
     entry["buttonCode"] = records[index].buttonCode;
     entry["name"] = records[index].name;
     entry["type"] = static_cast<uint8_t>(records[index].type);
-    entry["typeName"] = RemoteButtonTypeName(records[index].type);
+    entry["typeName"] = remotes::RemoteButtonTypeName(records[index].type);
     entry["siteId"] = records[index].siteId;
     entry["wardId"] = records[index].wardId;
     entry["roomId"] = records[index].roomId;
@@ -437,7 +414,7 @@ void WebServerService::BuildCallsDocument(JsonDocument &document) const {
     entry["lastPressedAt"] = records[index].lastPressedEpoch;
     entry["overdue"] = records[index].overdue;
     entry["buttonType"] = static_cast<uint8_t>(records[index].buttonType);
-    entry["buttonTypeName"] = RemoteButtonTypeName(records[index].buttonType);
+    entry["buttonTypeName"] = remotes::RemoteButtonTypeName(records[index].buttonType);
   }
 }
 
@@ -464,7 +441,7 @@ void WebServerService::BuildCallHistoryDocument(JsonDocument &document,
     entry["remoteName"] = records[index].remoteName;
     entry["bedId"] = records[index].bedId;
     entry["buttonType"] = static_cast<uint8_t>(records[index].buttonType);
-    entry["buttonTypeName"] = RemoteButtonTypeName(records[index].buttonType);
+    entry["buttonTypeName"] = remotes::RemoteButtonTypeName(records[index].buttonType);
     entry["firstPressedAtMs"] = records[index].firstPressedAtMs;
     entry["lastPressedAtMs"] = records[index].lastPressedAtMs;
     entry["attendedAtMs"] = records[index].attendedAtMs;

@@ -1,4 +1,4 @@
-package one.jenix.nursecall;
+package one.jenix.smartcall;
 
 import android.content.Context;
 import android.media.AudioManager;

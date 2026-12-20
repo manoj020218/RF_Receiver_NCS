@@ -14,6 +14,8 @@ const char *AttendMethodName(AttendMethod method) {
       return "web";
     case AttendMethod::kRemote:
       return "remote";
+    case AttendMethod::kButton:
+      return "button";
     default:
       return "unknown";
   }

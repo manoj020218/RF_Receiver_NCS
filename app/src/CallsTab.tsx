@@ -7,6 +7,7 @@ import { refreshWatch } from "./backgroundAlerts";
 import { buttonTypeLabel, type Call } from "./api";
 import { ago, bedLabel, clockTime } from "./format";
 import { getMyWards, getNurseName, setMyWards, setNurseName, type SavedReceiver } from "./saved";
+import { activeMode } from "./modes";
 import { Sheet } from "./Sheet";
 import type { Live } from "./useReceiver";
 
@@ -74,8 +75,8 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
             : visible.length === 0
               ? "No open calls"
               : visible.length === 1
-                ? "Bed waiting for a nurse"
-                : "Beds waiting for a nurse"}
+                ? `Call waiting for a ${activeMode().staff}`
+                : `Calls waiting for a ${activeMode().staff}`}
         </div>
         {live.status?.relayOn ? <div className="nc-pill">Siren / strobe ON</div> : null}
       </div>
@@ -95,8 +96,8 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
       {wards.length > 1 ? (
         <>
           <div className="sb-sec">
-            <h3>Wards on this phone</h3>
-            <span className="nc-hint">{myWards.length ? `${myWards.length} selected` : "All wards"}</span>
+            <h3>{activeMode().areas} on this phone</h3>
+            <span className="nc-hint">{myWards.length ? `${myWards.length} selected` : `All ${activeMode().areas.toLowerCase()}`}</span>
           </div>
           <div className="sb-chiprow">
             {wards.map((w) => (
@@ -110,8 +111,8 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
 
       {visible.length === 0 ? (
         <div className="sb-empty">
-          {live.link === "online" ? "All quiet. A call appears here the moment a patient presses the button." : "Waiting for the receiver…"}
-          {hiddenCount ? <div style={{ marginTop: 8 }}>{hiddenCount} call(s) in other wards.</div> : null}
+          {live.link === "online" ? `All quiet. A call appears here the moment a ${activeMode().caller} presses the button.` : "Waiting for the receiver…"}
+          {hiddenCount ? <div style={{ marginTop: 8 }}>{hiddenCount} call(s) in other {activeMode().areas.toLowerCase()}.</div> : null}
         </div>
       ) : (
         <div className="nc-calls">
@@ -143,7 +144,9 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
       )}
 
       {holdSeconds > 0 ? (
-        <div className="sb-info">At the bed, the nurse can also hold the patient's call button for {holdSeconds} seconds to mark the call attended.</div>
+        <div className="sb-info">
+          At the {activeMode().place.toLowerCase()}, the {activeMode().staff} can also hold the call button for {holdSeconds} seconds (until its light blinks fast) to mark the call attended. A Cancel button closes the calls of its {activeMode().place.toLowerCase()}.
+        </div>
       ) : null}
 
       {attending ? (
@@ -152,7 +155,7 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
             <label>
               <FiUser size={12} /> Your name (saved on this phone)
             </label>
-            <input maxLength={23} onChange={(e) => setNurse(e.target.value)} placeholder="e.g. Sr. Anita" type="text" value={nurse} />
+            <input maxLength={23} onChange={(e) => setNurse(e.target.value)} placeholder={activeMode().staffExample} type="text" value={nurse} />
           </div>
           {error ? <div className="nc-error">{error}</div> : null}
           <button className="sb-btn primary" disabled={busy} onClick={() => void attend(attending)} type="button">

@@ -1,4 +1,4 @@
-package one.jenix.nursecall;
+package one.jenix.smartcall;
 
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -45,6 +45,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RingerModePlugin.class);
         registerPlugin(NurseAlertPlugin.class);
+        registerPlugin(AppUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         connectivity = getSystemService(ConnectivityManager.class);
         try {

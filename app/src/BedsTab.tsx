@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiEdit2, FiPlus, FiRadio, FiTrash2 } from "react-icons/fi";
 
-import { BUTTON_TYPES, buttonTypeLabel, type Remote, type RemoteDetails } from "./api";
+import { buttonTypeLabel, type Remote, type RemoteDetails } from "./api";
 import { bedLabel } from "./format";
+import { activeMode, buttonChoices } from "./modes";
 import { Sheet } from "./Sheet";
 import type { Live } from "./useReceiver";
 
 const MAX_BEDS = 32;
 
 type Editing = { mode: "add" } | { mode: "edit"; remote: Remote };
-type LearnStep = "form" | "listening" | "heard" | "saving";
+type LearnStep = "form" | "listening" | "heard" | "saving" | "saved";
 
 const SAVE_ERRORS: Record<string, string> = {
-  learning_duplicate: "That button is already set up for another bed.",
-  capacity_full: "This receiver already has 32 beds.",
+  learning_duplicate: "That button is already set up. It shows in the list.",
+  capacity_full: "This receiver already has 32 buttons.",
   no_learning_candidate: "No button press was heard. Try again."
 };
 
@@ -27,7 +28,7 @@ export function BedsTab({ live, wards }: { live: Live; wards: string[] }) {
       const list = await live.api.remotes();
       setRemotes(list.sort((a, b) => a.bedId.localeCompare(b.bedId, undefined, { numeric: true })));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load beds");
+      setError(e instanceof Error ? e.message : "Could not load buttons");
     }
   }, [live.api]);
 
@@ -44,16 +45,16 @@ export function BedsTab({ live, wards }: { live: Live; wards: string[] }) {
   return (
     <>
       <div className="sb-sec">
-        <h3>Beds ({remotes?.length ?? "…"} / {MAX_BEDS})</h3>
+        <h3>{activeMode().place} buttons ({remotes?.length ?? "…"} / {MAX_BEDS})</h3>
       </div>
 
       {remotes && remotes.length === 0 ? (
-        <div className="sb-empty">No beds yet. Add each bed's call button once: the receiver learns it from one press.</div>
+        <div className="sb-empty">No buttons yet. Add each {activeMode().place.toLowerCase()}'s call button once: the receiver learns it from one press. A remote with several buttons (Waiter / Bill / Water / Cancel) is added one button at a time.</div>
       ) : null}
 
       {[...byWard.entries()].map(([ward, list]) => (
         <div key={ward}>
-          {byWard.size > 1 || ward ? <div className="nc-wardhead">{ward || "No ward"}</div> : null}
+          {byWard.size > 1 || ward ? <div className="nc-wardhead">{ward || `No ${activeMode().area.toLowerCase()}`}</div> : null}
           <div className="sb-card">
             {list.map((r) => (
               <div className="sb-row" key={r.slot}>
@@ -65,7 +66,7 @@ export function BedsTab({ live, wards }: { live: Live; wards: string[] }) {
                   </div>
                 </div>
                 <div className="r">
-                  <button aria-label="Edit bed" className="sb-iconbtn" onClick={() => setEditing({ mode: "edit", remote: r })} type="button">
+                  <button aria-label="Edit button" className="sb-iconbtn" onClick={() => setEditing({ mode: "edit", remote: r })} type="button">
                     <FiEdit2 size={14} />
                   </button>
                 </div>
@@ -83,7 +84,7 @@ export function BedsTab({ live, wards }: { live: Live; wards: string[] }) {
         onClick={() => setEditing({ mode: "add" })}
         type="button"
       >
-        <FiPlus size={15} /> Add a bed button
+        <FiPlus size={15} /> Add a call button
       </button>
 
       {editing ? (
@@ -95,6 +96,7 @@ export function BedsTab({ live, wards }: { live: Live; wards: string[] }) {
             setEditing(null);
             void load();
           }}
+          onSavedOne={() => void load()}
           suggestedBed={nextBedNumber(remotes ?? [])}
           wards={wards}
         />
@@ -114,7 +116,8 @@ function BedSheet({
   wards,
   suggestedBed,
   onClose,
-  onDone
+  onDone,
+  onSavedOne
 }: {
   editing: Editing;
   live: Live;
@@ -122,15 +125,26 @@ function BedSheet({
   suggestedBed: string;
   onClose: () => void;
   onDone: () => void;
+  /** Add mode: one button saved, the sheet stays open for the next button of the same place. */
+  onSavedOne: () => void;
 }) {
   const existing = editing.mode === "edit" ? editing.remote : null;
   const [bedId, setBedId] = useState(existing?.bedId ?? suggestedBed);
   const [wardId, setWardId] = useState(existing?.wardId ?? wards[0] ?? "");
-  const [type, setType] = useState(existing?.type && existing.type > 0 ? existing.type : 2);
+  const [type, setType] = useState(existing?.type && existing.type > 0 ? existing.type : activeMode().buttons[0]!);
   const [step, setStep] = useState<LearnStep>("form");
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const startedAt = useRef(0);
+  const [savedTypes, setSavedTypes] = useState<number[]>([]);
+
+  function anotherButton() {
+    const used = [...savedTypes];
+    const next = activeMode().buttons.find((t) => !used.includes(t)) ?? 8;
+    setType(next);
+    setError("");
+    setStep("form");
+  }
 
   const details: RemoteDetails = { name: bedLabel(bedId, ""), bedId: bedId.trim(), wardId, type };
 
@@ -141,7 +155,7 @@ function BedSheet({
     if (status.learningCandidateReady) setStep("heard");
     else if (!status.learningActive && Date.now() - startedAt.current > 3000) {
       setStep("form");
-      setError("No new button was heard. If the button already belongs to a bed, it shows in the list instead.");
+      setError("No new button was heard. If the button is already set up, it shows in the list instead.");
     }
   }, [step, status]);
 
@@ -165,9 +179,15 @@ function BedSheet({
     setStep("saving");
     setError("");
     try {
-      if (existing) await live.api.updateRemote(existing.slot, details);
-      else await live.api.saveRemote(details);
-      onDone();
+      if (existing) {
+        await live.api.updateRemote(existing.slot, details);
+        onDone();
+        return;
+      }
+      await live.api.saveRemote(details);
+      setSavedTypes((t) => [...t, type]);
+      onSavedOne();
+      setStep("saved");
     } catch (e) {
       setError(e instanceof Error ? SAVE_ERRORS[e.message] ?? e.message : "Could not save");
       setStep("form");
@@ -187,24 +207,37 @@ function BedSheet({
   const seconds = status?.learningSecondsRemaining ?? 0;
 
   return (
-    <Sheet onClose={onClose} title={existing ? `Edit ${bedLabel(existing.bedId, existing.name)}` : "Add a bed button"}>
-      {step === "listening" || step === "heard" || (step === "saving" && !existing) ? (
+    <Sheet onClose={onClose} title={existing ? `Edit ${bedLabel(existing.bedId, existing.name)}` : `Add a ${activeMode().place.toLowerCase()} button`}>
+      {step === "saved" ? (
+        <>
+          <div className="nc-ok">
+            Saved: {details.name} · {savedTypes.map((t) => buttonTypeLabel(t).replace(" (closes the call)", "")).join(", ")}
+          </div>
+          <div className="nc-hint">Does this remote have more buttons (Bill, Water, Cancel…)? Add each one for the same {activeMode().place.toLowerCase()}.</div>
+          <button className="sb-btn primary" onClick={anotherButton} type="button">
+            <FiPlus size={15} /> Add another button for {details.name}
+          </button>
+          <button className="sb-btn ghost" onClick={onDone} type="button">
+            Done
+          </button>
+        </>
+      ) : step === "listening" || step === "heard" || (step === "saving" && !existing) ? (
         <div className="nc-listen">
           <div className="nc-listen-ring">
             <FiRadio size={34} />
           </div>
-          <b>{step === "listening" ? `Press the call button for ${details.name} now` : "Button heard, saving…"}</b>
+          <b>{step === "listening" ? `Press the ${buttonTypeLabel(type).replace(" (closes the call)", "")} button for ${details.name} now` : "Button heard, saving…"}</b>
           {step === "listening" ? <span>Listening… {seconds} s</span> : null}
         </div>
       ) : (
         <>
           <div className="sb-field" style={{ marginBottom: 0 }}>
-            <label>Bed number</label>
-            <input maxLength={15} onChange={(e) => setBedId(e.target.value)} placeholder="e.g. 12" type="text" value={bedId} />
+            <label>{activeMode().place} number</label>
+            <input disabled={savedTypes.length > 0} maxLength={15} onChange={(e) => setBedId(e.target.value)} placeholder="e.g. 12" type="text" value={bedId} />
           </div>
           {wards.length ? (
             <div className="sb-field" style={{ marginBottom: 0 }}>
-              <label>Ward</label>
+              <label>{activeMode().area}</label>
               <div className="sb-chiprow" style={{ marginBottom: 0 }}>
                 {wards.map((w) => (
                   <button className={`sb-pickchip ${wardId === w ? "on" : ""}`} key={w} onClick={() => setWardId(w)} type="button">
@@ -217,7 +250,7 @@ function BedSheet({
           <div className="sb-field" style={{ marginBottom: 0 }}>
             <label>Button is for</label>
             <select onChange={(e) => setType(Number(e.target.value))} value={type}>
-              {BUTTON_TYPES.map((t) => (
+              {buttonChoices().map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.label}
                 </option>
@@ -232,17 +265,17 @@ function BedSheet({
               </button>
               {confirmDelete ? (
                 <button className="sb-btn danger" onClick={() => void remove()} type="button">
-                  <FiTrash2 size={14} /> Yes, remove this bed button
+                  <FiTrash2 size={14} /> Yes, remove this button
                 </button>
               ) : (
                 <button className="sb-btn ghost" onClick={() => setConfirmDelete(true)} type="button">
-                  <FiTrash2 size={14} /> Remove bed
+                  <FiTrash2 size={14} /> Remove button
                 </button>
               )}
             </>
           ) : (
             <button className="sb-btn primary" disabled={!bedId.trim()} onClick={() => void startListening()} type="button">
-              <FiRadio size={15} /> Next: press the bed's button
+              <FiRadio size={15} /> Next: press the button
             </button>
           )}
         </>

@@ -7,11 +7,13 @@ import "./base.css";
 import "./theme/premium.css";
 import "./nurse.css";
 import { installTouchFeedback } from "./feedback";
+import { UpdateBanner } from "./UpdateBanner";
 
 installTouchFeedback();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <UpdateBanner />
     <App />
   </StrictMode>
 );

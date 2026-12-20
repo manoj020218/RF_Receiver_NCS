@@ -150,3 +150,11 @@ Local OTA:
 - responses are lightweight JSON or plain text
 - there is no session auth layer yet
 - config endpoints avoid echoing stored passwords back to the UI
+
+## SmartCall additions (0.3.0)
+
+- `GET/PUT /api/v1/nurse/settings` carry `mode`: `hospital`, `hotel`, `restaurant` or `office`.
+- Button `type` 9 = cancel (closes its place's open calls), 10 bill, 11 room service, 12 laundry, 13 waiter, 14 tea / coffee.
+- History `attendMethod` can be `button` (a Cancel button).
+- `POST /api/v1/system/restart` -> `{"status":"restarting"}`.
+- `POST /api/v1/system/factory-reset` with `{"confirm":"RESET"}` -> `{"status":"factory_reset"}`, then restarts.

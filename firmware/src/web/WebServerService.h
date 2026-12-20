@@ -84,6 +84,8 @@ class WebServerService {
   void HandleTimeGet();
   void HandleTimePost();
   void HandleRelayTest();
+  void HandleRestart();
+  void HandleFactoryReset();
   void AppendNurseStatus(JsonDocument &document) const;
   void BuildCallHistoryDocument(JsonDocument &document, size_t limit) const;
   void HandleOtaStatus();

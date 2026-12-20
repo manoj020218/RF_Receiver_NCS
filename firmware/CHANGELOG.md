@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 - 2026-12-20 (Jenix SmartCall)
+
+Product renamed: Jenix SmartCall, "Jenix Smart Service Call and Wireless Calling and Alert system".
+- Service mode in the nurse settings: `"mode": "hospital" | "hotel" | "restaurant" | "office"` (own NVS key, so
+  older settings are kept on upgrade). Only the app's words change; behaviour is the same.
+- New button types: 9 cancel, 10 bill, 11 room service, 12 laundry, 13 waiter, 14 tea / coffee.
+  A **Cancel** button opens no call: it closes the open calls of its place (same bedId + wardId) or of the
+  other buttons of the same remote (attend method `button`). A 4-button table bell = 4 learned buttons.
+- `POST /api/v1/system/restart`; `POST /api/v1/system/factory-reset` with `{"confirm":"RESET"}` (forgets
+  buttons, calls, history, settings and Wi-Fi; device ID and web page stay).
+- Bluetooth setup status (FF02) also says `{"status":"connected","ip":"…"}` once the receiver is on the Wi-Fi.
+- `firmware/build-for-app.sh` puts the production build into the app for updates from the phone.
+- Bench 2026-12-20: 0.2.2 -> 0.3.0 over Wi-Fi with POST /update (7.5 s), buttons and settings kept;
+  mode survives restart; bad mode refused; factory reset refused without the confirm word.
+
 ## 0.2.2 - 2026-12-20
 
 Bench test with a real EV1527 remote and SRX882.

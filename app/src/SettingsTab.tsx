@@ -5,13 +5,16 @@ import { backgroundState, backgroundSupported, backgroundWanted, openBatterySett
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
+import { MaintenanceSection } from "./MaintenanceSection";
+import { activeMode, type ServiceMode } from "./modes";
+import { ModePicker } from "./ModePicker";
 import type { SavedReceiver } from "./saved";
 import type { Live } from "./useReceiver";
 
 const MODES: Array<{ value: RelayMode; label: string; hint: string }> = [
   { value: "pulse", label: "Short pulse", hint: "Relay clicks on briefly for each call (siren/strobe with its own timer)" },
   { value: "timed", label: "On for a time", hint: "Relay stays on for a set time after each call" },
-  { value: "until_attended", label: "Until attended", hint: "Relay stays on while any bed is waiting (with a safety time limit)" },
+  { value: "until_attended", label: "Until attended", hint: "Relay stays on while any call is waiting (with a safety time limit)" },
   { value: "off", label: "Off", hint: "Relay never switches (display or phones only)" }
 ];
 
@@ -23,7 +26,10 @@ export function SettingsTab({
   settings,
   reload,
   onSaved,
-  onForget
+  onForget,
+  mode,
+  onMode,
+  modeBusy
 }: {
   live: Live;
   receiver: SavedReceiver;
@@ -31,6 +37,9 @@ export function SettingsTab({
   reload: () => Promise<void>;
   onSaved: (s: NurseSettings) => void;
   onForget: () => void;
+  mode: ServiceMode;
+  onMode: (m: ServiceMode) => Promise<void>;
+  modeBusy: boolean;
 }) {
   const [draft, setDraft] = useState<NurseSettings | null>(settings);
   const [newWard, setNewWard] = useState("");
@@ -102,6 +111,17 @@ export function SettingsTab({
 
   return (
     <>
+      <div className="sb-sec">
+        <h3>Used for</h3>
+      </div>
+      <div className="sb-card nc-pad">
+        {settings && settings.mode === undefined ? (
+          <div className="nc-hint">Update the receiver (below) to choose Hotel, Restaurant or Office mode.</div>
+        ) : (
+          <ModePicker disabled={modeBusy || live.link !== "online"} onPick={(m) => void onMode(m)} value={mode} />
+        )}
+      </div>
+
       {backgroundSupported() ? (
         <>
           <div className="sb-sec">
@@ -128,7 +148,7 @@ export function SettingsTab({
             <div className="nc-hint">
               {bgOn
                 ? bgRunning
-                  ? "Listening in the background: a new call rings the alarm even with the phone locked or on silent. Keep the phone charging at the nurse station."
+                  ? "Listening in the background: a new call rings the alarm even with the phone locked or on silent. Keep the phone charging at the service desk."
                   : "Starting…"
                 : "Off: calls ring only while the app is open on screen."}
             </div>
@@ -186,7 +206,7 @@ export function SettingsTab({
 
         {relay.mode !== "off" ? (
           <>
-            <Toggle label="Again when the patient presses again" on={relay.onRepeat} set={(v) => setRelay({ onRepeat: v })} />
+            <Toggle label="Again when the button is pressed again" on={relay.onRepeat} set={(v) => setRelay({ onRepeat: v })} />
             <Toggle label="Again when a call becomes late" on={relay.onOverdue} set={(v) => setRelay({ onOverdue: v })} />
           </>
         ) : null}
@@ -214,11 +234,11 @@ export function SettingsTab({
       </div>
 
       <div className="sb-sec">
-        <h3>Wards</h3>
+        <h3>{activeMode().areas}</h3>
         <span className="nc-hint">{draft.wards.length} / 8</span>
       </div>
       <div className="sb-card nc-pad">
-        {draft.wards.length === 0 ? <div className="nc-hint" style={{ marginBottom: 10 }}>One ward needs no setup. Add wards if this receiver covers more than one.</div> : null}
+        {draft.wards.length === 0 ? <div className="nc-hint" style={{ marginBottom: 10 }}>One {activeMode().area.toLowerCase()} needs no setup. Add {activeMode().areas.toLowerCase()} if this receiver covers more than one.</div> : null}
         <div className="sb-chiprow">
           {draft.wards.map((w) => (
             <button className="sb-pickchip" key={w} onClick={() => setDraft({ ...draft, wards: draft.wards.filter((x) => x !== w) })} type="button">
@@ -228,7 +248,7 @@ export function SettingsTab({
         </div>
         {draft.wards.length < 8 ? (
           <div className="nc-inline">
-            <input maxLength={15} onChange={(e) => setNewWard(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addWard()} placeholder="e.g. ICU, Ward A" type="text" value={newWard} />
+            <input maxLength={15} onChange={(e) => setNewWard(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addWard()} placeholder={activeMode().areaExample} type="text" value={newWard} />
             <button className="sb-iconbtn" disabled={!newWard.trim()} onClick={addWard} type="button">
               <FiPlus size={16} />
             </button>
@@ -247,17 +267,17 @@ export function SettingsTab({
       <div className="sb-card">
         <InfoRow label="Clock" value={time?.epoch ? `${dayLabel(time.epoch, time.tzOffsetMinutes)} ${clockTime(time.epoch, time.tzOffsetMinutes)} · ${SOURCE[time.source] ?? time.source}` : "Not set"} />
         <InfoRow label="Address" value={live.host} />
-        <InfoRow label="Hospital Wi-Fi" value={st?.wifiConnected ? `${st.stationSsid ?? ""} ${st.stationIp ? `(${st.stationIp})` : ""}` : "Not connected"} />
-        <InfoRow label="Beds learned" value={String(st?.pairedRemotes ?? "—")} />
+        <InfoRow label="Wi-Fi" value={st?.wifiConnected ? `${st.stationSsid ?? ""} ${st.stationIp ? `(${st.stationIp})` : ""}` : "Not connected"} />
+        <InfoRow label="Buttons learned" value={String(st?.pairedRemotes ?? "—")} />
         <InfoRow label="Device" value={receiver.deviceId} />
       </div>
 
       <div className="sb-sec">
-        <h3>Join hospital Wi-Fi</h3>
+        <h3>Join the building Wi-Fi</h3>
       </div>
       <div className="sb-card nc-pad">
         <div className="nc-hint" style={{ marginBottom: 10 }}>
-          Lets every phone on the hospital Wi-Fi see calls, and gives the receiver internet time. Its own Wi-Fi keeps working for setup.
+          Lets every phone on the same Wi-Fi see calls, and gives the receiver internet time. Its own Wi-Fi keeps working for setup.
         </div>
         <div className="sb-field">
           <label>
@@ -279,9 +299,11 @@ export function SettingsTab({
         </button>
       </div>
 
+      <MaintenanceSection live={live} />
+
       <div className="sb-danger">
         <h4>Remove from this phone</h4>
-        <p>The receiver keeps its beds and settings. You can add it again later.</p>
+        <p>The receiver keeps its buttons and settings. You can add it again later.</p>
         {confirmForget ? (
           <button className="sb-btn danger" onClick={onForget} type="button">
             <FiTrash2 size={14} /> Yes, remove
@@ -295,7 +317,7 @@ export function SettingsTab({
 
       <div className="sb-info">
         <FiInfo size={14} style={{ flex: "0 0 auto" }} />
-        <span>Jenix Nurse Call app {__APP_VERSION__}. Works without internet.</span>
+        <span>Jenix SmartCall app {__APP_VERSION__}. Works without internet.</span>
       </div>
     </>
   );

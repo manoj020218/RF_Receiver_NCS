@@ -2,8 +2,10 @@
 
 #include <cstring>
 
+#include <Arduino.h>
 #include <ArduinoJson.h>
 #include <NimBLEDevice.h>
+#include <WiFi.h>
 
 namespace connectivity {
 
@@ -36,17 +38,21 @@ bool ContainsOnlyAllowedKeys(JsonObjectConst object) {
   return true;
 }
 
-void SetProvisionStatus(const char *status, const char *message = nullptr) {
+void SetProvisionStatus(const char *status, const char *message = nullptr,
+                        const char *ip = nullptr) {
   if (gStatus == nullptr) {
     return;
   }
 
-  StaticJsonDocument<192> payload;
+  StaticJsonDocument<256> payload;
   payload["status"] = status;
   payload["mode"] = "wifi_only";
   payload["apRecoverySupported"] = true;
   if (message != nullptr && message[0] != '\0') {
     payload["message"] = message;
+  }
+  if (ip != nullptr && ip[0] != '\0') {
+    payload["ip"] = ip;   // 0.3.0: the app reaches the receiver here after setup
   }
 
   String value;
@@ -99,7 +105,24 @@ bool BleProvisioningService::Begin(const identity::DeviceIdentity &deviceIdentit
   return gActive;
 }
 
-void BleProvisioningService::Tick() {}
+void BleProvisioningService::Tick() {
+  // Tell the phone when the receiver is on the Wi-Fi, and at which address.
+  static uint32_t lastCheckMs = 0;
+  static uint32_t lastIp = 0;
+  const uint32_t nowMs = millis();
+  if (!gActive || gWifiManager == nullptr || nowMs - lastCheckMs < 1000) return;
+  lastCheckMs = nowMs;
+  const uint32_t ip = gWifiManager->IsStationConnected()
+                          ? static_cast<uint32_t>(WiFi.localIP())
+                          : 0;
+  if (ip == lastIp) return;
+  lastIp = ip;
+  if (ip != 0) {
+    SetProvisionStatus("connected", nullptr, WiFi.localIP().toString().c_str());
+  } else {
+    SetProvisionStatus("ready");
+  }
+}
 
 bool BleProvisioningService::IsActive() const { return gActive; }
 

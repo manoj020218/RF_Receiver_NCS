@@ -42,6 +42,15 @@ const char *RelayModeName(RelayMode mode) {
   }
 }
 
+const char *ServiceModeName(ServiceMode mode) {
+  switch (mode) {
+    case ServiceMode::kHotel: return "hotel";
+    case ServiceMode::kRestaurant: return "restaurant";
+    case ServiceMode::kOffice: return "office";
+    default: return "hospital";
+  }
+}
+
 void NurseSettingsStore::Begin() {
   Preferences p;
   if (!p.begin(kNamespace, true)) return;
@@ -51,6 +60,8 @@ void NurseSettingsStore::Begin() {
       stored.version == kVersion && stored.size == sizeof(NurseSettings)) {
     settings_ = stored.settings;
   }
+  const uint8_t mode = p.getUChar("mode", 0);
+  if (mode <= static_cast<uint8_t>(ServiceMode::kOffice)) mode_ = static_cast<ServiceMode>(mode);
   p.end();
 }
 
@@ -59,6 +70,7 @@ void NurseSettingsStore::Save() const {
   if (!p.begin(kNamespace, false)) return;
   Stored stored{kVersion, sizeof(NurseSettings), settings_};
   p.putBytes(kKey, &stored, sizeof(stored));
+  p.putUChar("mode", static_cast<uint8_t>(mode_));
   p.end();
 }
 
@@ -119,6 +131,16 @@ bool NurseSettingsStore::Apply(JsonVariantConst patch, char *error,
     next.tzOffsetMinutes = patch["tzOffsetMinutes"].as<int16_t>();
   }
 
+  ServiceMode nextMode = mode_;
+  if (!patch["mode"].isNull()) {
+    const char *m = patch["mode"] | "";
+    if (!std::strcmp(m, "hospital")) nextMode = ServiceMode::kHospital;
+    else if (!std::strcmp(m, "hotel")) nextMode = ServiceMode::kHotel;
+    else if (!std::strcmp(m, "restaurant")) nextMode = ServiceMode::kRestaurant;
+    else if (!std::strcmp(m, "office")) nextMode = ServiceMode::kOffice;
+    else return fail("mode must be hospital, hotel, restaurant or office");
+  }
+
   JsonArrayConst wards = patch["wards"].as<JsonArrayConst>();
   if (!patch["wards"].isNull()) {
     if (wards.isNull() || wards.size() > kMaxWards) return fail("wards must be a list of up to 8 names");
@@ -136,6 +158,7 @@ bool NurseSettingsStore::Apply(JsonVariantConst patch, char *error,
   }
 
   settings_ = next;
+  mode_ = nextMode;
   Save();
   return true;
 }
@@ -149,6 +172,7 @@ void NurseSettingsStore::Fill(JsonObject out) const {
   relay["onSeconds"] = settings_.onSeconds;
   relay["onRepeat"] = settings_.relayOnRepeat;
   relay["onOverdue"] = settings_.relayOnOverdue;
+  out["mode"] = ServiceModeName(mode_);
   out["holdAttendSeconds"] = settings_.holdAttendSeconds;
   out["overdueMinutes"] = settings_.overdueMinutes;
   out["tzOffsetMinutes"] = settings_.tzOffsetMinutes;

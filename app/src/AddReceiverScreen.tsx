@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { FiArrowLeft, FiCheckCircle, FiRadio, FiWifi } from "react-icons/fi";
+import { FiArrowLeft, FiBluetooth, FiCheckCircle, FiRadio, FiWifi } from "react-icons/fi";
+
+import { BleSetupSheet, bleSupported } from "./BleSetup";
 
 import { prepareNotifications, unlockAlarmSound } from "./alarm";
 import { HOTSPOT_HOST, receiverApi } from "./api";
@@ -9,6 +11,7 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [bleOpen, setBleOpen] = useState(false);
 
   async function connect(host: string) {
     unlockAlarmSound();
@@ -20,7 +23,7 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
       const status = await receiverApi(host).status().catch(() => null);
       onAdded({
         deviceId: device.deviceId,
-        name: device.productName && device.productName !== "" ? `Nurse Call ${device.deviceId.slice(-4)}` : device.deviceId,
+        name: device.productName && device.productName !== "" ? `SmartCall ${device.deviceId.slice(-4)}` : device.deviceId,
         host,
         lanIp: status?.stationIp
       });
@@ -49,8 +52,8 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
       ) : (
         <div className="sb-head">
           <div className="hi">
-            <h1>Jenix Nurse Call</h1>
-            <p>Set up the call receiver</p>
+            <h1>Jenix SmartCall</h1>
+            <p className="sc-tagline">One touch for Nurse, Waiter, Peon</p>
           </div>
         </div>
       )}
@@ -83,8 +86,22 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
         <FiRadio size={15} /> {busy ? "Looking for the receiver…" : "Connect to receiver"}
       </button>
 
+      {bleSupported() ? (
+        <>
+          <div className="sb-sec" style={{ marginTop: 22 }}>
+            <h3>Or set up with Bluetooth</h3>
+          </div>
+          <div className="nc-hint" style={{ marginBottom: 10 }}>
+            Stand near the receiver. The phone finds it, gives it your Wi-Fi, and adds it, without leaving your Wi-Fi.
+          </div>
+          <button className="sb-btn ghost" disabled={busy} onClick={() => setBleOpen(true)} type="button">
+            <FiBluetooth size={14} /> Set up with Bluetooth
+          </button>
+        </>
+      ) : null}
+
       <div className="sb-sec" style={{ marginTop: 22 }}>
-        <h3>Already on the hospital Wi-Fi?</h3>
+        <h3>Already on the building Wi-Fi?</h3>
       </div>
       <div className="sb-field">
         <label>
@@ -103,6 +120,16 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
       </button>
 
       {error ? <div className="nc-error">{error}</div> : null}
+
+      {bleOpen ? (
+        <BleSetupSheet
+          onClose={() => setBleOpen(false)}
+          onReady={(host) => {
+            setBleOpen(false);
+            void connect(host);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

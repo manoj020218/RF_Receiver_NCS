@@ -64,8 +64,8 @@ export function App() {
     <div className="sb-page">
       <div className="sb-head">
         <div className="hi">
-          <h1>Jenix Nurse Call</h1>
-          <p>Receivers on this phone</p>
+          <h1>Jenix SmartCall</h1>
+          <p className="sc-tagline">One touch for Nurse, Waiter, Peon</p>
         </div>
       </div>
       <div className="sb-card">

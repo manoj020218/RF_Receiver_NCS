@@ -98,8 +98,8 @@ async function ensureNotifications(): Promise<boolean> {
         if (perm.display !== "granted") return false;
         await LocalNotifications.createChannel({
           id: CHANNEL,
-          name: "Nurse calls",
-          description: "A patient pressed the call button",
+          name: "Calls",
+          description: "A call button was pressed",
           importance: 5,
           visibility: 1,
           vibration: true

@@ -34,6 +34,7 @@ enum class AttendMethod : uint8_t {
   kApp,        // phone app
   kWeb,        // receiver's web page
   kRemote,     // MQTT command (Jenix One / VPS)
+  kButton,     // a Cancel button at the bed / table / room (0.3.0)
 };
 
 const char *AttendMethodName(AttendMethod method);
