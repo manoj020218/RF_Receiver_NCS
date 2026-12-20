@@ -295,8 +295,19 @@ Phases 2 and 7 can run in parallel once Q1–Q4 are answered.
   - Debug APK only. Still to do for a store release: own icon and signing key. Play Store
     needs the foreground-service declaration (connected device) and the battery exemption
     reason.
+- **Bench test on a real board, 2026-12-20 (fw 0.2.1 → 0.2.2), all passed:**
+  C3 SuperMini + SRX882 (`JNX-RFNC-04C8`, COM9), EV1527 remote `0x3657E8` paired as Bed 1, relay on GPIO7.
+  - pair; press opens a call; press again = repeat (same call); overdue at 3 min; attend from the app (API);
+    relay clicks (confirmed by owner); short tap after attending opens a new call.
+  - Hold-to-attend: at 10 s it worked; at 3 s it failed twice because a "3 s" hold by feel is ~2.7–2.9 s
+    on air → **default now 2 s** (owner chose a short hold over "5 presses": patients tap repeatedly).
+  - 0.2.2 fixes: onboard LED (GPIO8) does the fast "attended" blink (it only went to GPIO5 before);
+    call IDs continue after reboot (CALL-01-00000002 was reused).
+  - Known: clock lost on reboot (no RTC; app/internet sets it, by design). A patient's press can be
+    lost while a nurse holds another remote (same 433.92 MHz air) — hold kept short; app attend preferred.
+  - Native unit tests (`pio test -e native`) do not build: `RelayService.h` includes `driver/gpio.h`
+    (pre-existing, to fix).
 - **Next:**
-  - the phase 1 bench measurement with your remotes;
   - then phase 3, the token display link: speech "Bed number 12" and calls scrolling bottom to top;
   - the receiver PCB (phase 7) can start in parallel. It needs a pull-down on GPIO7 so the
     relay stays off while the board boots.
