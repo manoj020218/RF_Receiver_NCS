@@ -9,7 +9,7 @@ import { getMyWards, getNurseName, type SavedReceiver } from "./saved";
  * the phone locked, rings the alarm and posts an Attend notification. While it runs it
  * is the only thing that rings, so the open app does not ring a second time.
  */
-type State = { running: boolean; enabled: boolean; batteryRestricted: boolean };
+type State = { running: boolean; enabled: boolean; batteryRestricted: boolean; manufacturer?: string };
 
 type NurseAlertPlugin = {
   start(options: { deviceId: string; hosts: string[]; wards: string[]; receiverName: string; nurseName: string; place: string; labels: string }): Promise<State>;
@@ -17,6 +17,7 @@ type NurseAlertPlugin = {
   status(): Promise<State>;
   mute(options: { minutes: number }): Promise<void>;
   openBatterySettings(): Promise<void>;
+  openAutostartSettings(): Promise<void>;
 };
 
 const NurseAlert = registerPlugin<NurseAlertPlugin>("NurseAlert");
@@ -94,4 +95,11 @@ export function muteBackground(minutes: number): void {
 
 export function openBatterySettings(): void {
   void NurseAlert.openBatterySettings().catch(() => undefined);
+}
+
+/** Phones that kill the background alarm on "clear all" unless Autostart is allowed. */
+export const AUTOSTART_BRANDS = ["xiaomi", "redmi", "poco", "oppo", "realme", "oneplus", "vivo", "iqoo", "huawei", "honor"];
+
+export function openAutostartSettings(): void {
+  if (backgroundSupported()) void NurseAlert.openAutostartSettings().catch(() => undefined);
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FiBattery, FiBell, FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
 
-import { backgroundState, backgroundSupported, backgroundWanted, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
+import { AUTOSTART_BRANDS, backgroundState, backgroundSupported, backgroundWanted, openAutostartSettings, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
@@ -51,6 +51,7 @@ export function SettingsTab({
   const [bgOn, setBgOn] = useState(backgroundWanted());
   const [bgRunning, setBgRunning] = useState(false);
   const [batteryRestricted, setBatteryRestricted] = useState(false);
+  const [maker, setMaker] = useState("");
 
   // Re-read when coming back from Android's battery screen.
   useEffect(() => {
@@ -58,6 +59,7 @@ export function SettingsTab({
       void backgroundState().then((s) => {
         setBgRunning(Boolean(s?.running));
         setBatteryRestricted(Boolean(s?.batteryRestricted));
+        setMaker(s?.manufacturer ?? "");
       });
     read();
     const t = setInterval(read, 3000);
@@ -152,13 +154,26 @@ export function SettingsTab({
                   : "Starting…"
                 : "Off: calls ring only while the app is open on screen."}
             </div>
-            {bgOn && batteryRestricted ? (
+            {bgOn && (batteryRestricted || AUTOSTART_BRANDS.includes(maker)) ? (
               <>
                 <div className="nc-error">Battery saving may stop the alarm after a while. Allow the app to run in the background.</div>
                 <button className="sb-btn ghost" onClick={openBatterySettings} type="button">
                   <FiBattery size={14} /> Allow background running
                 </button>
               </>
+            ) : null}
+            {bgOn && AUTOSTART_BRANDS.includes(maker) ? (
+              <div className="sc-steps">
+                <b>On this {maker.charAt(0).toUpperCase() + maker.slice(1)} phone, also:</b>
+                <ol>
+                  <li>Turn on <b>Autostart</b> for SmartCall (button below).</li>
+                  <li>Battery saver: <b>No restrictions</b> (button above).</li>
+                  <li>In Recents, pull SmartCall down (or long-press it) and tap the <b>lock</b>, so “clear all” does not stop the alarm.</li>
+                </ol>
+                <button className="sb-btn ghost" onClick={openAutostartSettings} type="button">
+                  Open Autostart settings
+                </button>
+              </div>
             ) : null}
             {bgOn && !bgRunning ? (
               <button className="sb-btn ghost" onClick={refreshWatch} style={{ marginTop: 8 }} type="button">

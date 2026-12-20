@@ -88,6 +88,36 @@ public class NurseAlertPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Xiaomi / Oppo / Vivo / Realme / Huawei kill apps (and their background alarm) on
+     * "clear all" in Recents unless Autostart is allowed. Opens that page where the phone has one.
+     */
+    @PluginMethod
+    public void openAutostartSettings(PluginCall call) {
+        Context context = getContext();
+        String[][] pages = {
+            {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+            {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+            {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+            {"com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"},
+            {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+            {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"},
+            {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+        };
+        for (String[] page : pages) {
+            try {
+                context.startActivity(new Intent().setClassName(page[0], page[1]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+                return;
+            } catch (RuntimeException ignored) {
+                // not this phone
+            }
+        }
+        context.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:" + context.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        call.resolve();
+    }
+
     private JSObject state() {
         Context context = getContext();
         PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -95,6 +125,7 @@ public class NurseAlertPlugin extends Plugin {
         out.put("running", NurseAlertService.running);
         out.put("enabled", NurseAlertService.prefs(context).getBoolean("enabled", false));
         out.put("batteryRestricted", power != null && !power.isIgnoringBatteryOptimizations(context.getPackageName()));
+        out.put("manufacturer", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
         return out;
     }
 }
