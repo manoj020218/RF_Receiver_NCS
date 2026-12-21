@@ -13,6 +13,9 @@ class BleProvisioningService {
   void Tick();
   bool IsActive() const;
   bool ApplyJson(const char *payload);
+
+ private:
+  void TickNetworkScan();
 };
 
 }  // namespace connectivity

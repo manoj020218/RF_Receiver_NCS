@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2 — 2026-12-21
+
+- Bluetooth Wi-Fi setup fixed: status messages (FF02) were sent as a 4-byte pointer instead of the JSON text
+  (NimBLE 1.x `setValue(const T&)` with `c_str()`), so the phone never saw "connected" and reported a failure
+  even when the receiver had joined. All `setValue` calls now pass `std::string`.
+
+## 0.3.1 — 2026-12-21
+
+- Bluetooth Wi-Fi setup can list networks: write `{"scan":true}` to FF01, wait for status `"networks"` on FF02,
+  then read FF03 = `[[ssid, rssi, secured], …]` (up to 15, strongest first, each name once). The scan runs from
+  `Tick()`, never inside the BLE callback.
+
 ## 0.3.0 - 2026-12-20 (Jenix SmartCall)
 
 Product renamed: Jenix SmartCall, "Jenix Smart Service Call and Wireless Calling and Alert system".

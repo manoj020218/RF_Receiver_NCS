@@ -76,7 +76,17 @@ export function MaintenanceSection({ live }: { live: Live }) {
       const file = await (await fetch(`./firmware/${bundled.file}`)).blob();
       if (file.size !== bundled.size) throw new Error("The firmware inside the app is damaged. Reinstall the app.");
       setStep({ kind: "uploading", pct: 0 });
-      await live.api.uploadFirmware(file, (f) => setStep({ kind: "uploading", pct: Math.round(f * 100) }));
+      let sent = 0;
+      try {
+        await live.api.uploadFirmware(file, (f) => {
+          sent = f;
+          setStep({ kind: "uploading", pct: Math.round(f * 100) });
+        });
+      } catch (e) {
+        // The receiver often restarts into the new firmware before its answer arrives, so a lost
+        // connection after the whole file was sent is not a failure: check the version it comes back on.
+        if (sent < 0.99) throw e;
+      }
       await waitBack(bundled.version);
     } catch (e) {
       setStep({ kind: "error", text: e instanceof Error ? e.message : "Update failed" });

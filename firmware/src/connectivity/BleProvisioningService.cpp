@@ -1,6 +1,7 @@
 #include "connectivity/BleProvisioningService.h"
 
 #include <cstring>
+#include <string>
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -14,11 +15,16 @@ namespace {
 constexpr char kProvisionServiceUuid[] = "FF00";
 constexpr char kProvisionWriteUuid[] = "FF01";
 constexpr char kProvisionStatusUuid[] = "FF02";
+constexpr char kProvisionNetworksUuid[] = "FF03";  // 0.3.1: Wi-Fi networks the receiver can see
+constexpr size_t kMaxNetworks = 15;
 
 BleProvisioningService *gService = nullptr;
 config::ConfigManager *gConfigManager = nullptr;
 WifiManager *gWifiManager = nullptr;
 NimBLECharacteristic *gStatus = nullptr;
+NimBLECharacteristic *gNetworks = nullptr;
+bool gScanRequested = false;  // set from the BLE callback, run from Tick()
+bool gScanRunning = false;
 bool gActive = false;
 
 bool IsAllowedProvisionKey(const char *key) {
@@ -26,7 +32,8 @@ bool IsAllowedProvisionKey(const char *key) {
          std::strcmp(key, "wifiPassword") == 0 ||
          std::strcmp(key, "password") == 0 ||
          std::strcmp(key, "clearWifi") == 0 ||
-         std::strcmp(key, "apRecovery") == 0;
+         std::strcmp(key, "apRecovery") == 0 ||
+         std::strcmp(key, "scan") == 0;
 }
 
 bool ContainsOnlyAllowedKeys(JsonObjectConst object) {
@@ -57,7 +64,8 @@ void SetProvisionStatus(const char *status, const char *message = nullptr,
 
   String value;
   serializeJson(payload, value);
-  gStatus->setValue(value.c_str());
+  // std::string, not c_str(): NimBLE 1.x setValue(const T&) would copy the 4-byte pointer itself.
+  gStatus->setValue(std::string(value.c_str(), value.length()));
   gStatus->notify();
 }
 
@@ -87,12 +95,14 @@ bool BleProvisioningService::Begin(const identity::DeviceIdentity &deviceIdentit
   NimBLEService *provision = server->createService(kProvisionServiceUuid);
 
   deviceInfo->createCharacteristic("2A25", NIMBLE_PROPERTY::READ)
-      ->setValue(deviceIdentity.macAddress);
+      ->setValue(std::string(deviceIdentity.macAddress));
   gStatus = provision->createCharacteristic(kProvisionStatusUuid,
                                             NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
   SetProvisionStatus("ready");
   provision->createCharacteristic(kProvisionWriteUuid, NIMBLE_PROPERTY::WRITE)
       ->setCallbacks(new ProvisionCallbacks());
+  gNetworks = provision->createCharacteristic(kProvisionNetworksUuid, NIMBLE_PROPERTY::READ);
+  gNetworks->setValue(std::string("[]"));
 
   deviceInfo->start();
   provision->start();
@@ -106,6 +116,7 @@ bool BleProvisioningService::Begin(const identity::DeviceIdentity &deviceIdentit
 }
 
 void BleProvisioningService::Tick() {
+  TickNetworkScan();
   // Tell the phone when the receiver is on the Wi-Fi, and at which address.
   static uint32_t lastCheckMs = 0;
   static uint32_t lastIp = 0;
@@ -124,6 +135,48 @@ void BleProvisioningService::Tick() {
   }
 }
 
+// {"scan":true} from the phone: list the Wi-Fi networks this receiver can hear (2.4 GHz only, by nature
+// of the radio), strongest first, so the phone can offer them instead of asking the user to type a name.
+// The scan runs asynchronously from Tick(), never inside the BLE callback.
+void BleProvisioningService::TickNetworkScan() {
+  if (gNetworks == nullptr) return;
+  if (gScanRequested && !gScanRunning) {
+    gScanRequested = false;
+    // Scanning needs the station side of the radio; switch it on next to the hotspot if needed.
+    if (WiFi.getMode() == WIFI_MODE_NULL) WiFi.mode(WIFI_STA);
+    else if (WiFi.getMode() == WIFI_MODE_AP) WiFi.mode(WIFI_MODE_APSTA);
+    WiFi.scanDelete();
+    gScanRunning = WiFi.scanNetworks(/*async=*/true, /*show_hidden=*/false) == WIFI_SCAN_RUNNING;
+    if (!gScanRunning) SetProvisionStatus("networks", "scan_failed");
+    return;
+  }
+  if (!gScanRunning) return;
+  const int16_t count = WiFi.scanComplete();
+  if (count == WIFI_SCAN_RUNNING) return;
+  gScanRunning = false;
+
+  StaticJsonDocument<1024> doc;
+  JsonArray list = doc.to<JsonArray>();
+  for (int16_t i = 0; i < count && list.size() < kMaxNetworks; ++i) {
+    const String ssid = WiFi.SSID(i);
+    if (ssid.length() == 0) continue;
+    bool duplicate = false;  // same name from several access points: keep the strongest (scan is sorted)
+    for (JsonArrayConst entry : list) {
+      if (ssid == entry[0].as<const char *>()) { duplicate = true; break; }
+    }
+    if (duplicate) continue;
+    JsonArray entry = list.createNestedArray();
+    entry.add(ssid);
+    entry.add(WiFi.RSSI(i));
+    entry.add(WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+  }
+  if (count > 0) WiFi.scanDelete();
+  String value;
+  serializeJson(doc, value);
+  gNetworks->setValue(std::string(value.c_str(), value.length()));
+  SetProvisionStatus("networks", count < 0 ? "scan_failed" : nullptr);
+}
+
 bool BleProvisioningService::IsActive() const { return gActive; }
 
 bool BleProvisioningService::ApplyJson(const char *payload) {
@@ -136,6 +189,11 @@ bool BleProvisioningService::ApplyJson(const char *payload) {
   const JsonObjectConst request = doc.as<JsonObjectConst>();
   if (!ContainsOnlyAllowedKeys(request)) {
     return false;
+  }
+  if (request["scan"] | false) {
+    gScanRequested = true;
+    SetProvisionStatus("scanning");
+    return true;
   }
 
   auto settings = gConfigManager->settings();
