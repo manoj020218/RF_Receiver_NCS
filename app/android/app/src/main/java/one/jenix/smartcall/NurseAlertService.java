@@ -132,6 +132,7 @@ public class NurseAlertService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action) || !prefs(this).getBoolean("enabled", false)) {
             if (ACTION_STOP.equals(action)) prefs(this).edit().putBoolean("enabled", false).apply();
+            KeepAlive.cancelChecks(this);
             // startForeground must still be called once when started as a foreground service.
             startInForeground(watchNotification("Stopping…"));
             stopSelf();
@@ -139,6 +140,7 @@ public class NurseAlertService extends Service {
         }
         startInForeground(watchNotification("Connecting to the receiver…"));
         running = true;
+        KeepAlive.scheduleChecks(this);
         if (ACTION_SILENCE.equals(action)) {
             main.post(this::stopRinging);
         } else if (ACTION_ATTEND.equals(action)) {
@@ -160,6 +162,13 @@ public class NurseAlertService extends Service {
         ServiceCompat.startForeground(this, ID_WATCH, notification, type);
     }
 
+    /** App swiped away from Recents: some phones kill the service with it, so ask to be started again. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (prefs(this).getBoolean("enabled", false)) KeepAlive.restartSoon(this);
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override
     public void onDestroy() {
         running = false;
@@ -169,6 +178,8 @@ public class NurseAlertService extends Service {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         notifications.cancel(ID_OFFLINE);
+        // Killed while still switched on (memory cleaner, maker battery saver): come back shortly.
+        if (prefs(this).getBoolean("enabled", false)) KeepAlive.restartSoon(this);
         super.onDestroy();
     }
 
