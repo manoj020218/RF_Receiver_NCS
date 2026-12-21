@@ -4,7 +4,9 @@
 #include <cinttypes>
 #include <cstdio>
 
+#include "board/BoardConfig.h"
 #include "config/TestBuildConfig.h"
+#include "soc/gpio_reg.h"
 #include "identity/ProductIdentity.h"
 #include "web/WebServerShared.h"
 
@@ -190,6 +192,14 @@ void WebServerService::BuildStatusDocument(JsonDocument &document) const {
   document["mqttConnected"] = mqttService_.IsConnected();
   document["heapFree"] = ESP.getFreeHeap();
   document["heapMaxBlock"] = ESP.getMaxAllocHeap();  // biggest single block: what a reply can use
+  // Wiring check: reset button level (1 = released, 0 = pressed to GND) and the level the
+  // firmware drives on the relay pin (0 = LOW = relay on for a low-trigger module).
+  JsonObject pins = document.createNestedObject("pins");
+  pins["resetGpio"] = static_cast<int>(board::kBoardProfile.pins.factoryResetGpio);
+  pins["resetLevel"] = digitalRead(static_cast<int>(board::kBoardProfile.pins.factoryResetGpio));
+  pins["relayGpio"] = static_cast<int>(board::kBoardProfile.pins.relayGpio);
+  pins["relayDriven"] = static_cast<int>((REG_READ(GPIO_OUT_REG) >> board::kBoardProfile.pins.relayGpio) & 1U);
+  pins["relayOutputEnabled"] = static_cast<int>((REG_READ(GPIO_ENABLE_REG) >> board::kBoardProfile.pins.relayGpio) & 1U);
   document["espNowReady"] = espNowStats.ready;
   document["espNowEnabled"] = espNowStats.enabled;
   document["espNowPeerConfigured"] = espNowStats.peerConfigured;

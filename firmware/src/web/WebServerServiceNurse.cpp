@@ -115,11 +115,8 @@ void WebServerService::HandleRelayTest() {
     Server().send(409, "application/json", "{\"status\":\"relay_off\"}");
     return;
   }
-  if (nurseSettings_->settings().relayMode == nurse::RelayMode::kPulse) {
-    relay_->Trigger(nurseSettings_->settings(), millis());   // exactly what a call does
-  } else {
-    relay_->Test(3000, millis());   // timed / until-attended: 3 s is enough to check wiring
-  }
+  // Always 3 s on, in every mode: a 200 ms pulse is too short to check the wiring by eye.
+  relay_->Test(3000, millis());
   Server().send(200, "application/json", "{\"status\":\"relay_triggered\"}");
 }
 

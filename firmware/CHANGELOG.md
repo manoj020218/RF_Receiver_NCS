@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 — 2026-12-21
+
+- Test relay: always 3 s on, in every relay mode (a 200 ms pulse was too short to check wiring).
+- /api/v1/status `pins`: reset button level (1 released / 0 pressed) and the level driven on the
+  relay pin (0 = LOW = on for a low-trigger module), for wiring checks.
+
 ## 0.4.3 — 2026-12-21
 
 RAM: with the cloud TLS session and Bluetooth both on, the web server could not accept connections
