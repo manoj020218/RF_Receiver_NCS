@@ -1,0 +1,144 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const os = require("node:os");
+const path = require("node:path");
+const fs = require("node:fs");
+const { createBridge } = require("../src/bridge");
+const { Store } = require("../src/store");
+
+const BASE = "jenixone/v1/default/unassigned/JNX-RFNC-C3-01/JNX-RFNC-04C8";
+
+function setup() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scb-"));
+  const store = new Store(path.join(dir, "data.json"));
+  const pushes = [];
+  const published = [];
+  const users = new Map();
+  let t = 1_000_000;
+  const bridge = createBridge({
+    store,
+    push: { enabled: true, send: async (tokens, data) => { pushes.push({ tokens, data }); return { dead: tokens.filter((x) => x === "dead") }; } },
+    mosquitto: { setUser: async (u, p) => users.set(u, p), removeUser: async (u) => users.delete(u) },
+    publish: (topic, body) => published.push({ topic, body: JSON.parse(body) }),
+    log: () => undefined,
+    broker: { host: "smartcall.jenix.in", port: 8883 },
+    now: () => t,
+  });
+  return { bridge, store, pushes, published, users, advance: (ms) => (t += ms) };
+}
+
+const phone = (n) => ({ phoneId: `p${n}`, fcmToken: `tok${n}`, phoneName: `Phone ${n}` });
+const msg = (b, suffix, obj, retained = false) =>
+  b.onMessage(`${BASE}/${suffix}`, Buffer.from(typeof obj === "string" ? obj : JSON.stringify(obj)), retained);
+
+async function linked(s) {
+  const r = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", receiverName: "Mom", ...phone(1) });
+  msg(s.bridge, "status", "online");
+  return r;
+}
+
+test("link gives the receiver its own broker login and becomes active when it connects", async () => {
+  const s = setup();
+  const r = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", receiverName: "Mom", ...phone(1) });
+  assert.equal(r.state, "pending");
+  assert.equal(r.mqtt.username, "JNX-RFNC-04C8");
+  assert.equal(r.mqtt.port, 8883);
+  assert.equal(s.users.get("JNX-RFNC-04C8"), r.mqtt.password);
+  // a retained "online" from an earlier session does not prove the new login
+  msg(s.bridge, "status", "online", true);
+  assert.equal(s.store.devices["JNX-RFNC-04C8"].state, "pending");
+  msg(s.bridge, "status", "online");
+  assert.equal(s.store.devices["JNX-RFNC-04C8"].state, "linked");
+  assert.equal(s.pushes.at(-1).data.kind, "linked");
+});
+
+test("a linked receiver cannot be taken over without its key", async () => {
+  const s = setup();
+  const r = await linked(s);
+  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }), { code: "not_linked" });
+  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }, "guess"), { code: "not_linked" });
+  const again = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(1) }, r.deviceKey);
+  assert.equal(again.deviceKey, r.deviceKey);
+  assert.notEqual(again.mqtt.password, r.mqtt.password);
+});
+
+test("an unconfirmed link expires and can be replaced", async () => {
+  const s = setup();
+  await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) });
+  const owner = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(1) });
+  assert.equal(s.users.get("JNX-RFNC-04C8"), owner.mqtt.password);
+  s.advance(16 * 60 * 1000);
+  s.bridge.expirePending();
+  assert.equal(s.store.devices["JNX-RFNC-04C8"], undefined);
+  assert.equal(s.users.has("JNX-RFNC-04C8"), false);
+});
+
+test("SOS press rings every phone; attended clears it", async () => {
+  const s = setup();
+  const r = await linked(s);
+  const code = s.bridge.api.invite({ deviceId: "JNX-RFNC-04C8" }, r.deviceKey).code;
+  const j = s.bridge.api.join({ code, ...phone(2) });
+  assert.equal(j.deviceKey, r.deviceKey);
+  assert.throws(() => s.bridge.api.join({ code, ...phone(3) }), { code: "bad_code" });
+
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_activated", payload: { callId: "c1", bedId: "Bathroom", buttonType: 1, at: 5 } });
+  const p = s.pushes.at(-1);
+  assert.deepEqual(p.tokens, ["tok1", "tok2"]);
+  assert.equal(p.data.kind, "call");
+  assert.equal(p.data.title, "SOS");
+  assert.equal(p.data.body, "Bathroom · Mom");
+  assert.equal(s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, r.deviceKey).openCalls.length, 1);
+
+  s.bridge.api.attend({ deviceId: "JNX-RFNC-04C8", callId: "c1", attendedBy: "Ravi" }, r.deviceKey);
+  const cmd = s.published.at(-1);
+  assert.equal(cmd.topic, `${BASE}/command`);
+  assert.equal(cmd.body.command, "attend_call");
+  assert.equal(cmd.body.deviceId, "JNX-RFNC-04C8");
+  assert.equal(cmd.body.callId, "c1");
+
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_attended", payload: { callId: "c1", attendedBy: "Ravi" } });
+  assert.equal(s.pushes.at(-1).data.kind, "cleared");
+  assert.equal(s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, r.deviceKey).openCalls.length, 0);
+});
+
+test("events for another device id on the topic are ignored", async () => {
+  const s = setup();
+  await linked(s);
+  const before = s.pushes.length;
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-FFFF", eventType: "call_activated", payload: { callId: "c9" } });
+  assert.equal(s.pushes.length, before);
+});
+
+test("offline for 2 minutes alerts once, back online tells the phones", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const s = setup();
+  await linked(s);
+  msg(s.bridge, "status", "offline");
+  t.mock.timers.tick(60 * 1000);
+  assert.notEqual(s.pushes.at(-1).data.kind, "offline");
+  t.mock.timers.tick(61 * 1000);
+  assert.equal(s.pushes.at(-1).data.kind, "offline");
+  msg(s.bridge, "status", "online");
+  assert.equal(s.pushes.at(-1).data.kind, "online");
+  // a short drop does not alert
+  msg(s.bridge, "status", "offline");
+  t.mock.timers.tick(30 * 1000);
+  msg(s.bridge, "status", "online");
+  t.mock.timers.tick(200 * 1000);
+  assert.equal(s.pushes.at(-1).data.kind, "online");
+});
+
+test("dead phone tokens are dropped", async () => {
+  const s = setup();
+  const r = await linked(s);
+  s.bridge.api.updatePhone({ deviceId: "JNX-RFNC-04C8", phoneId: "old", fcmToken: "dead" }, r.deviceKey);
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_activated", payload: { callId: "c2", buttonType: 6 } });
+  await new Promise((res) => setImmediate(res));
+  assert.deepEqual(s.store.devices["JNX-RFNC-04C8"].phones.map((p) => p.id), ["p1"]);
+});
+
+test("bad device ids are refused", async () => {
+  const s = setup();
+  await assert.rejects(s.bridge.api.link({ deviceId: "x/#", ...phone(1) }), { code: "bad_device_id" });
+});

@@ -39,6 +39,7 @@ void WriteEventPayload(JsonObject document, const SystemEvent &event) {
   if (event.responseSeconds != 0) document["responseSeconds"] = event.responseSeconds;
   if (event.message[0] != '\0') document["message"] = event.message;
   if (event.remoteSlot != 0) document["remoteSlot"] = event.remoteSlot;
+  if (event.buttonType != 0) document["buttonType"] = event.buttonType;
   if (event.repeatCount != 0) document["repeatCount"] = event.repeatCount;
   if (event.pairedRemotes != 0) document["pairedRemotes"] = event.pairedRemotes;
   if (event.activeCalls != 0) document["activeCalls"] = event.activeCalls;

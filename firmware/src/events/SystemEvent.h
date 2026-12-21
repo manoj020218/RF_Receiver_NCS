@@ -30,6 +30,7 @@ struct SystemEvent {
   uint32_t callEpoch = 0;               // when the call was opened
   uint32_t responseSeconds = 0;
   uint8_t remoteSlot = 0;
+  uint8_t buttonType = 0;               // remotes::RemoteButtonType, 0 = unknown
   uint16_t repeatCount = 0;
   uint16_t pairedRemotes = 0;
   uint16_t activeCalls = 0;

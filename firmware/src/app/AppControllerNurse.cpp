@@ -28,6 +28,7 @@ void AppController::PublishCallEvent(events::SystemEventType type,
   event.epoch = time_.Epoch();
   event.callEpoch = call.createdEpoch;
   event.remoteSlot = call.remoteSlot;
+  event.buttonType = static_cast<uint8_t>(call.buttonType);
   event.repeatCount = call.pressCount;
   event.activeCalls = static_cast<uint16_t>(callManager_.ActiveCount());
   std::snprintf(event.callId, sizeof(event.callId), "%s", call.callId);

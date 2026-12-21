@@ -1,0 +1,20 @@
+{
+  "name": "smartcall-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Jenix SmartCall cloud alerts: MQTT call events from receivers -> push alarms on caretaker phones",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "mqtt": "^5.10.0"
+  },
+  "devDependencies": {
+    "aedes": "^0.51.0"
+  }
+}

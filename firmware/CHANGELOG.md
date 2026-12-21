@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-21
+
+- Cloud alerts (optional, for home care): MQTT over TLS when the port is 8883, checked against the
+  Let's Encrypt roots (ISRG X1/X2); waits until the clock is set before connecting.
+- Retained `status` topic: "online" on connect, "offline" as the broker last-will (keep-alive 30 s),
+  "disabled" when MQTT is switched off.
+- Reconnect back-off 10 s doubling to 60 s; reconnects at once when the broker login changes.
+- Call events carry `buttonType` (1 = SOS, 6 = toilet/bathroom, ...).
+
 ## 0.3.2 — 2026-12-21
 
 - Bluetooth Wi-Fi setup fixed: status messages (FF02) were sent as a 4-byte pointer instead of the JSON text

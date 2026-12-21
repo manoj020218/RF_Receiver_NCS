@@ -1,0 +1,8 @@
+
+# SmartCall cloud alerts (added by smartcall-bridge setup)
+# The bridge reads every receiver's status/events and sends attend commands.
+user smartcall_bridge
+topic readwrite jenixone/v1/#
+
+# Each receiver logs in with its device id as user name and may only use its own topics.
+pattern readwrite jenixone/v1/+/+/+/%u/#

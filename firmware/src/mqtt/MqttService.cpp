@@ -4,22 +4,52 @@
 #include <ArduinoJson.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 
 #include <cstring>
+#include <ctime>
 
 #include "events/EventPayload.h"
+#include "mqtt/MqttRootCa.h"
 #include "mqtt/MqttTopics.h"
 
 namespace mqtt {
 
 namespace {
 
-WiFiClient gWifiClient;
-PubSubClient gClient(gWifiClient);
+// Port 8883 = TLS, checked against the Let's Encrypt roots; any other port = plain MQTT (LAN brokers).
+constexpr uint16_t kTlsPort = 8883;
+// Reconnect back-off: 10 s, doubling up to 60 s, so a dead internet line is not hammered
+// but an SOS alert path comes back within a minute of the line returning.
+constexpr uint32_t kRetryMinMs = 10000;
+constexpr uint32_t kRetryMaxMs = 60000;
+// A certificate can only be checked once the clock is set (internet time or the phone).
+constexpr time_t kClockValidAfter = 1700000000;  // Nov 2023
+
+WiFiClient gPlainClient;
+WiFiClientSecure gTlsClient;
+PubSubClient gClient;
+bool gClientChosen = false;
+bool gUsingTls = false;
 PendingCommand gPending{};
 const identity::DeviceIdentity *gDeviceIdentity = nullptr;
 const char *gPid = nullptr;
 uint32_t gLastReconnectMs = 0;
+uint32_t gRetryDelayMs = 0;  // 0 = try at once
+uint32_t gSettingsSignature = 0;
+
+uint32_t Fnv1a(uint32_t hash, const char *text) {
+  for (; *text != '\0'; ++text) hash = (hash ^ static_cast<uint8_t>(*text)) * 16777619u;
+  return (hash ^ 0xFFu) * 16777619u;  // separator, so "ab"+"c" differs from "a"+"bc"
+}
+
+uint32_t SettingsSignature(const config::ReceiverSettings &settings) {
+  uint32_t hash = 2166136261u;
+  hash = Fnv1a(hash, settings.mqttHost);
+  hash = Fnv1a(hash, settings.mqttUsername);
+  hash = Fnv1a(hash, settings.mqttPassword);
+  return (hash ^ settings.mqttPort) * 16777619u;
+}
 
 CommandType ParseCommand(const char *command) {
   if (std::strcmp(command, "refresh") == 0) return CommandType::kRefresh;
@@ -74,21 +104,58 @@ bool MqttService::Begin(const identity::DeviceIdentity &deviceIdentity,
 void MqttService::Tick(uint32_t nowMs, const config::ReceiverSettings &settings,
                        bool wifiConnected) {
   if (!settings.mqttEnabled || settings.mqttHost[0] == '\0' || !wifiConnected) {
-    if (gClient.connected()) gClient.disconnect();
+    if (gClient.connected()) {
+      if (gDeviceIdentity != nullptr && wifiConnected) {
+        char statusTopic[160]{};
+        BuildTopic(statusTopic, sizeof(statusTopic), settings, *gDeviceIdentity, gPid, "status");
+        gClient.publish(statusTopic, "disabled", true);  // a clean disconnect sends no will
+      }
+      gClient.disconnect();
+    }
+    gRetryDelayMs = 0;
     return;
   }
 
-  if (!gClient.connected() && nowMs - gLastReconnectMs >= 10000) {
+  // New broker settings or login (the app links the receiver to cloud alerts): reconnect now.
+  const uint32_t signature = SettingsSignature(settings);
+  if (signature != gSettingsSignature) {
+    gSettingsSignature = signature;
+    if (gClient.connected()) gClient.disconnect();
+    gRetryDelayMs = 0;
+  }
+
+  if (!gClient.connected() && nowMs - gLastReconnectMs >= gRetryDelayMs) {
+    const bool tls = settings.mqttPort == kTlsPort;
+    if (tls && std::time(nullptr) < kClockValidAfter) return;  // wait for the clock
     gLastReconnectMs = nowMs;
+    if (!gClientChosen || tls != gUsingTls) {
+      if (tls) gClient.setClient(gTlsClient);
+      else gClient.setClient(gPlainClient);
+      gUsingTls = tls;
+      gClientChosen = true;
+    }
+    if (tls) {
+      gTlsClient.setCACert(kMqttRootCa);
+      gTlsClient.setHandshakeTimeout(12);
+    }
+    gClient.setSocketTimeout(8);
+    gClient.setKeepAlive(30);  // the broker publishes "offline" about 45 s after power or line loss
     gClient.setServer(settings.mqttHost, settings.mqttPort);
     char clientId[48]{};
     std::snprintf(clientId, sizeof(clientId), "jnx-rfnc-%s",
                   gDeviceIdentity->deviceId);
-    const bool ok = settings.mqttUsername[0] != '\0'
-                        ? gClient.connect(clientId, settings.mqttUsername,
-                                          settings.mqttPassword)
-                        : gClient.connect(clientId);
+    char statusTopic[160]{};
+    BuildTopic(statusTopic, sizeof(statusTopic), settings, *gDeviceIdentity, gPid, "status");
+    const bool hasUser = settings.mqttUsername[0] != '\0';
+    const bool ok = gClient.connect(clientId, hasUser ? settings.mqttUsername : nullptr,
+                                    hasUser ? settings.mqttPassword : nullptr,
+                                    statusTopic, 1, true, "offline");
+    gRetryDelayMs = ok ? kRetryMinMs
+                       : (gRetryDelayMs < kRetryMinMs ? kRetryMinMs
+                          : gRetryDelayMs * 2 > kRetryMaxMs ? kRetryMaxMs
+                                                            : gRetryDelayMs * 2);
     if (ok) {
+      gClient.publish(statusTopic, "online", true);
       char commandTopic[160]{};
       char otaTopic[160]{};
       BuildTopic(commandTopic, sizeof(commandTopic), settings, *gDeviceIdentity, gPid,
