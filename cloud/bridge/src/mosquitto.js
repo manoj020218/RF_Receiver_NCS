@@ -9,7 +9,7 @@ const { promisify } = require("node:util");
 const run = promisify(execFile);
 
 function createMosquitto({ passwdFile, mode, log }) {
-  let chain = Promise.resolve(); // one change at a time: the passwd file is shared with other products
+  let chain = Promise.resolve(); // one change at a time: one writer at a time
 
   const serial = (fn) => {
     const next = chain.then(fn, fn);

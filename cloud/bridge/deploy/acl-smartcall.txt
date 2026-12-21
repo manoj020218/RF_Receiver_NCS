@@ -1,5 +1,4 @@
-
-# SmartCall cloud alerts (added by smartcall-bridge setup)
+# /etc/mosquitto/smartcall.acl  (8883 listener only)
 # The bridge reads every receiver's status/events and sends attend commands.
 user smartcall_bridge
 topic readwrite jenixone/v1/#

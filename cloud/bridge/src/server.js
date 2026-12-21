@@ -2,14 +2,14 @@
 // Entry point: settings from the environment (an .env file on the server, never in the repo).
 //
 //   PORT=4310                      HTTP API, local only; nginx serves it as https://<site>/cloud/
-//   MQTT_URL=mqtt://127.0.0.1:1883 the bridge's own broker login (user with jenixone/v1/# access)
+//   MQTT_URL=mqtts://smartcall.jenix.in:8883   the bridge's own broker login (jenixone/v1/# access)
 //   MQTT_USER=smartcall_bridge
 //   MQTT_PASS=...
 //   PUBLIC_BROKER_HOST=smartcall.jenix.in   what receivers are told to connect to
 //   PUBLIC_BROKER_PORT=8883
 //   DATA_FILE=/var/lib/smartcall-bridge/data.json
 //   FIREBASE_SA=/etc/smartcall-bridge/firebase-sa.json   optional until Firebase is set up
-//   MOSQUITTO_PASSWD=/etc/mosquitto/passwd
+//   MOSQUITTO_PASSWD=/etc/mosquitto/smartcall.passwd   receivers' logins (8883 listener only)
 //   MOSQUITTO_MODE=on | off        off = do not touch the broker's users (local tests)
 
 const http = require("node:http");
@@ -33,7 +33,7 @@ function start(env = process.env) {
   const store = new Store(env.DATA_FILE || "./data/data.json");
   const push = createPush(env.FIREBASE_SA, log);
   const mosquitto = createMosquitto({
-    passwdFile: env.MOSQUITTO_PASSWD || "/etc/mosquitto/passwd",
+    passwdFile: env.MOSQUITTO_PASSWD || "/etc/mosquitto/smartcall.passwd",
     mode: env.MOSQUITTO_MODE || "on",
     log,
   });
