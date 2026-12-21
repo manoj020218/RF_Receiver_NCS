@@ -1,10 +1,10 @@
 /**
  * Jenix SmartCall service modes (receiver firmware 0.3.0+, nurse settings "mode").
- * One receiver and one app for hospitals, hotels, restaurants and offices: only the
+ * One receiver and one app for hospitals, hotels, restaurants, offices and home care: only the
  * wording and the button meanings change. The mode is stored on the receiver, so every
  * phone shows the same words.
  */
-export type ServiceMode = "hospital" | "hotel" | "restaurant" | "office";
+export type ServiceMode = "hospital" | "hotel" | "restaurant" | "office" | "home";
 
 export type ModeInfo = {
   mode: ServiceMode;
@@ -43,7 +43,8 @@ export const BUTTON = {
   roomService: 11,
   laundry: 12,
   waiter: 13,
-  teaCoffee: 14
+  teaCoffee: 14,
+  medicine: 15
 } as const;
 
 const COMMON_NAMES: Record<number, string> = {
@@ -60,7 +61,8 @@ const COMMON_NAMES: Record<number, string> = {
   11: "Room service",
   12: "Laundry",
   13: "Waiter",
-  14: "Tea / coffee"
+  14: "Tea / coffee",
+  15: "Medicine"
 };
 
 export const MODES: Record<ServiceMode, ModeInfo> = {
@@ -118,10 +120,24 @@ export const MODES: Record<ServiceMode, ModeInfo> = {
     caller: "employee",
     buttons: [3, 14, 5, 7, 9, 8],
     names: { 3: "Peon call", 7: "Cleaning" }
+  },
+  home: {
+    mode: "home",
+    label: "Home care",
+    blurb: "SOS and bathroom help for elders at home; family phones ring anywhere",
+    place: "Room",
+    area: "Floor",
+    areas: "Floors",
+    areaExample: "e.g. Ground floor",
+    staff: "caretaker",
+    staffExample: "e.g. Priya",
+    caller: "elder",
+    buttons: [1, 6, 2, 15, 5, 4, 9, 8],
+    names: { 1: "SOS", 2: "Help needed", 6: "Bathroom help", 9: "Cancel (I am fine)" }
   }
 };
 
-export const MODE_ORDER: ServiceMode[] = ["hospital", "hotel", "restaurant", "office"];
+export const MODE_ORDER: ServiceMode[] = ["hospital", "hotel", "restaurant", "office", "home"];
 
 export function isServiceMode(value: unknown): value is ServiceMode {
   return typeof value === "string" && value in MODES;
@@ -178,7 +194,7 @@ export function buttonChoices(mode: ModeInfo = activeMode()): Array<{ value: num
 /** For the background alarm (native): every button name in this mode. */
 export function buttonNamesJson(mode: ModeInfo = activeMode()): string {
   const all: Record<string, string> = {};
-  for (const t of Object.keys(COMMON_NAMES).map(Number)) all[String(t)] = buttonName(t, mode).replace(" (closes the call)", "");
+  for (const t of Object.keys(COMMON_NAMES).map(Number)) all[String(t)] = buttonName(t, mode).replace(/ \(closes the call\)| \(I am fine\)/, "");
   return JSON.stringify(all);
 }
 

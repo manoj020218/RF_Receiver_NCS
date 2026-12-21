@@ -5,6 +5,7 @@ import { AUTOSTART_BRANDS, backgroundState, backgroundSupported, backgroundWante
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
+import { compareVersions } from "./MaintenanceSection";
 import { CloudSection } from "./CloudSection";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { activeMode, type ServiceMode } from "./modes";
@@ -49,6 +50,20 @@ export function SettingsTab({
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [confirmForget, setConfirmForget] = useState(false);
+  const [modeError, setModeError] = useState("");
+
+  // Home care needs receiver firmware 0.4.1+ (older receivers refuse the mode).
+  async function pickMode(m: ServiceMode) {
+    setModeError("");
+    if (m === "home") {
+      const device = await live.api.device().catch(() => null);
+      if (device && (compareVersions("0.4.1", device.firmwareVersion) ?? 0) > 0) {
+        setModeError("Home care needs receiver firmware 0.4.1. Update it first (Receiver firmware, below), then choose again.");
+        return;
+      }
+    }
+    await onMode(m);
+  }
   const [bgOn, setBgOn] = useState(backgroundWanted());
   const [bgRunning, setBgRunning] = useState(false);
   const [batteryRestricted, setBatteryRestricted] = useState(false);
@@ -137,11 +152,15 @@ export function SettingsTab({
       </div>
       <div className="sb-card nc-pad">
         {settings && settings.mode === undefined ? (
-          <div className="nc-hint">Update the receiver (below) to choose Hotel, Restaurant or Office mode.</div>
+          <div className="nc-hint">Update the receiver (below) to choose Hotel, Restaurant, Office or Home care mode.</div>
         ) : (
-          <ModePicker disabled={modeBusy || live.link !== "online"} onPick={(m) => void onMode(m)} value={mode} />
+          <ModePicker disabled={modeBusy || live.link !== "online"} onPick={(m) => void pickMode(m)} value={mode} />
         )}
+        {modeError ? <div className="nc-error">{modeError}</div> : null}
       </div>
+
+      {/* Home care: alerts away from home are the main point, so they come first. */}
+      {mode === "home" ? <CloudSection live={live} receiver={receiver} /> : null}
 
       {backgroundSupported() ? (
         <>
@@ -333,7 +352,7 @@ export function SettingsTab({
         </button>
       </div>
 
-      <CloudSection live={live} receiver={receiver} />
+      {mode !== "home" ? <CloudSection live={live} receiver={receiver} /> : null}
 
       <MaintenanceSection live={live} />
 

@@ -26,9 +26,11 @@ enum class RemoteButtonType : uint8_t {
   kLaundry,       // 12
   kWaiter,        // 13
   kTeaCoffee,     // 14
+  // 0.4.1 (home care mode)
+  kMedicine,      // 15
 };
 
-inline constexpr uint8_t kMaxButtonType = 14;
+inline constexpr uint8_t kMaxButtonType = 15;
 
 inline const char *RemoteButtonTypeName(RemoteButtonType type) {
   switch (type) {
@@ -46,6 +48,7 @@ inline const char *RemoteButtonTypeName(RemoteButtonType type) {
     case RemoteButtonType::kLaundry: return "laundry";
     case RemoteButtonType::kWaiter: return "waiter";
     case RemoteButtonType::kTeaCoffee: return "tea_coffee";
+    case RemoteButtonType::kMedicine: return "medicine";
     default: return "unknown";
   }
 }

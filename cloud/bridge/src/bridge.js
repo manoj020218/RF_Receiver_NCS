@@ -29,7 +29,7 @@ const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const BUTTON = {
   1: "SOS", 2: "Help needed", 3: "Service", 4: "Food", 5: "Water", 6: "Bathroom help",
   7: "Housekeeping", 8: "Call", 10: "Bill", 11: "Room service", 12: "Laundry", 13: "Waiter",
-  14: "Tea / coffee",
+  14: "Tea / coffee", 15: "Medicine",
 };
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");

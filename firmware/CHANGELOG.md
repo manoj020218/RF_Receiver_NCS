@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-21
+
+- Home care mode (`"mode":"home"`, stored as 4) for elders at home: SOS, bathroom help, medicine.
+- Button type 15 = medicine.
+
 ## 0.4.0 — 2026-12-21
 
 - Cloud alerts (optional, for home care): MQTT over TLS when the port is 8883, checked against the

@@ -47,6 +47,7 @@ const char *ServiceModeName(ServiceMode mode) {
     case ServiceMode::kHotel: return "hotel";
     case ServiceMode::kRestaurant: return "restaurant";
     case ServiceMode::kOffice: return "office";
+    case ServiceMode::kHome: return "home";
     default: return "hospital";
   }
 }
@@ -61,7 +62,7 @@ void NurseSettingsStore::Begin() {
     settings_ = stored.settings;
   }
   const uint8_t mode = p.getUChar("mode", 0);
-  if (mode <= static_cast<uint8_t>(ServiceMode::kOffice)) mode_ = static_cast<ServiceMode>(mode);
+  if (mode <= static_cast<uint8_t>(ServiceMode::kHome)) mode_ = static_cast<ServiceMode>(mode);
   p.end();
 }
 
@@ -138,7 +139,8 @@ bool NurseSettingsStore::Apply(JsonVariantConst patch, char *error,
     else if (!std::strcmp(m, "hotel")) nextMode = ServiceMode::kHotel;
     else if (!std::strcmp(m, "restaurant")) nextMode = ServiceMode::kRestaurant;
     else if (!std::strcmp(m, "office")) nextMode = ServiceMode::kOffice;
-    else return fail("mode must be hospital, hotel, restaurant or office");
+    else if (!std::strcmp(m, "home")) nextMode = ServiceMode::kHome;
+    else return fail("mode must be hospital, hotel, restaurant, office or home");
   }
 
   JsonArrayConst wards = patch["wards"].as<JsonArrayConst>();

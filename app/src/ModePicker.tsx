@@ -1,4 +1,4 @@
-import { FiBriefcase, FiCoffee, FiHeart, FiHome } from "react-icons/fi";
+import { FiBriefcase, FiCoffee, FiHeart, FiHome, FiUsers } from "react-icons/fi";
 
 import { MODE_ORDER, MODES, type ServiceMode } from "./modes";
 
@@ -6,10 +6,11 @@ const ICONS: Record<ServiceMode, JSX.Element> = {
   hospital: <FiHeart size={18} />,
   hotel: <FiHome size={18} />,
   restaurant: <FiCoffee size={18} />,
-  office: <FiBriefcase size={18} />
+  office: <FiBriefcase size={18} />,
+  home: <FiUsers size={18} />
 };
 
-/** The four SmartCall modes as large choices. */
+/** The SmartCall modes as large choices. */
 export function ModePicker({ value, disabled, onPick }: { value: ServiceMode; disabled?: boolean; onPick: (m: ServiceMode) => void }) {
   return (
     <div className="sc-modes">

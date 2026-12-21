@@ -579,6 +579,7 @@ public class NurseAlertService extends Service {
             case 6: return "Toilet help";
             case 7: return "Housekeeping";
             case 8: return "Other";
+            case 15: return "Medicine";
             default: return "Call";
         }
     }

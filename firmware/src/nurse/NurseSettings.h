@@ -20,7 +20,7 @@ enum class RelayMode : uint8_t {
 const char *RelayModeName(RelayMode mode);
 
 /* What the system is used for (0.3.0). Only wording changes; behaviour is the same. */
-enum class ServiceMode : uint8_t { kHospital = 0, kHotel = 1, kRestaurant = 2, kOffice = 3 };
+enum class ServiceMode : uint8_t { kHospital = 0, kHotel = 1, kRestaurant = 2, kOffice = 3, kHome = 4 };
 const char *ServiceModeName(ServiceMode mode);
 
 /* Nurse-call behaviour, set from the app or the web page. Stored in NVS
