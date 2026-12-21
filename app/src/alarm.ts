@@ -53,12 +53,12 @@ let lastAnyAt = 0;
 export function playAlarm(level: "alarm" | "reminder"): void {
   if (Date.now() < mutedUntil) return;
   // Same calm rules as the background alarm: full sound at most once a minute, then a short
-  // chime at most every 20 s; repeats chime at most every 2 min.
+  // chime at most every 20 s; repeats chime at most every 30 s.
   const now = Date.now();
   const isNew = level === "alarm";
   if (isNew && now - lastFullAt >= 60_000) level = "alarm";
   else if (isNew && now - lastAnyAt >= 20_000) level = "reminder";
-  else if (!isNew && now - lastAnyAt >= 120_000) level = "reminder";
+  else if (!isNew && now - lastAnyAt >= 30_000) level = "reminder";
   else return; // shown on screen, no sound
   lastAnyAt = now;
   if (level === "alarm") lastFullAt = now;

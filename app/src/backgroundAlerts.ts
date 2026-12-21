@@ -18,6 +18,7 @@ type NurseAlertPlugin = {
   mute(options: { minutes: number }): Promise<void>;
   setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number; alarmSound?: AlarmSound }): Promise<OfflineAlert>;
   getOfflineAlert(): Promise<OfflineAlert>;
+  testSound(): Promise<void>;
   setDuty(options: { offHours: number }): Promise<OfflineAlert>;
   openBatterySettings(): Promise<void>;
   openAutostartSettings(): Promise<void>;
@@ -55,6 +56,10 @@ export async function setDuty(offHours: number): Promise<void> {
     /* ignore */
   }
   if (backgroundSupported()) await NurseAlert.setDuty({ offHours }).catch(() => undefined);
+}
+
+export function testCallSound(): void {
+  if (backgroundSupported()) void NurseAlert.testSound().catch(() => undefined);
 }
 
 export async function getOfflineAlert(): Promise<OfflineAlert> {

@@ -5,14 +5,14 @@ import android.content.SharedPreferences;
 
 /**
  * Keeps the phone calm when many calls come in: a full alarm at most once a minute, then a
- * short chime at most every 20 s; repeat presses and reminders chime at most every 2 min.
+ * short chime at most every 20 s; repeat presses and reminders chime at most every 30 s.
  * Everything else still shows as a notification. Shared by the local watch and cloud pushes.
  */
 final class AlertPolicy {
     static final long FULL_GAP_MS = 60_000;
     static final long ANY_GAP_MS = 20_000;
-    static final long REPEAT_GAP_MS = 120_000;
-    static final long GENTLE_MAX_MS = 3_000;
+    static final long REPEAT_GAP_MS = 30_000;
+    static final long GENTLE_MAX_MS = 3_700;  // one full chime (two ding-dong-dongs)
 
     private AlertPolicy() { }
 

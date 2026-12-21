@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FiBattery, FiBell, FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
 
-import { AUTOSTART_BRANDS, getOfflineAlert, setOfflineAlert, type OfflineAlert, type OfflineAlertMode, backgroundState, backgroundSupported, backgroundWanted, openAutostartSettings, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
+import { AUTOSTART_BRANDS, testCallSound, getOfflineAlert, setOfflineAlert, type OfflineAlert, type OfflineAlertMode, backgroundState, backgroundSupported, backgroundWanted, openAutostartSettings, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
@@ -231,10 +231,13 @@ export function SettingsTab({
                   {label}
                 </button>
               ))}
+              <button className="sb-pickchip" onClick={testCallSound} type="button">
+                <FiBell size={12} /> Test sound
+              </button>
             </div>
             <div className="nc-hint">
               Busy shift? The full sound plays at most once a minute. More calls in that minute give a short chime;
-              repeat presses and reminders chime at most every 2 minutes. Every call still shows on screen.
+              repeat presses and reminders chime at most every 30 seconds. Every call still shows on screen.
             </div>
             <div style={{ marginTop: 14, marginBottom: 6, fontWeight: 700, fontSize: 13 }}>When the receiver is not reachable</div>
             <div className="sb-chiprow">

@@ -105,6 +105,14 @@ public class NurseAlertPlugin extends Plugin {
         call.resolve(offlineState());
     }
 
+    /** Plays the chosen call sound for 3 s (Settings: Test sound). */
+    @PluginMethod
+    public void testSound(PluginCall call) {
+        NurseAlertService.prefs(getContext()).edit().putLong("mutedUntil", 0).apply();
+        CloudAlerts.ring(getContext(), 3700);
+        call.resolve();
+    }
+
     @PluginMethod
     public void getOfflineAlert(PluginCall call) {
         call.resolve(offlineState());
