@@ -22,12 +22,15 @@ constexpr size_t kMaxNetworks = 15;
 // server could not accept connections any more). Off 60 s after joining Wi-Fi (never while a phone is connected over Bluetooth); back on after 2 min without Wi-Fi.
 constexpr uint32_t kBleOffAfterWifiMs = 60UL * 1000UL;  // never while a phone is connected
 constexpr uint32_t kBleOnAfterNoWifiMs = 2UL * 60UL * 1000UL;
+// A phone left connected (e.g. a BLE scanner app) must not keep Bluetooth on for ever.
+constexpr uint32_t kBleForceOffAfterWifiMs = 5UL * 60UL * 1000UL;
 const identity::DeviceIdentity *gIdentity = nullptr;
 uint32_t gWifiSinceMs = 0;    // station connected since (0 = not connected)
 uint32_t gNoWifiSinceMs = 0;  // station disconnected since (0 = connected)
 // After the first stop the radio controller's RAM is given back to the heap for good
 // (about 30+ KB); Bluetooth then only comes back with a restart.
 bool gControllerReleased = false;
+uint32_t gKickedAtMs = 0;  // force-off: phones were asked to disconnect at this time
 
 BleProvisioningService *gService = nullptr;
 config::ConfigManager *gConfigManager = nullptr;
@@ -135,6 +138,7 @@ bool BleProvisioningService::Start() {
 void BleProvisioningService::Stop() {
   if (!gActive) return;
   gActive = false;
+  gKickedAtMs = 0;
   gStatus = nullptr;
   gNetworks = nullptr;
   gScanRequested = false;
@@ -147,8 +151,23 @@ void BleProvisioningService::TickLifecycle(uint32_t nowMs) {
   if (wifi) {
     gNoWifiSinceMs = 0;
     if (gWifiSinceMs == 0) gWifiSinceMs = nowMs;
-    if (gActive && !gScanRunning && nowMs - gWifiSinceMs >= kBleOffAfterWifiMs &&
-        NimBLEDevice::getServer()->getConnectedCount() == 0) {
+    if (!gActive) return;   // already off: the NimBLE server no longer exists (0.4.6 crashed here)
+    const uint32_t onWifiMs = nowMs - gWifiSinceMs;
+    const bool phoneConnected = NimBLEDevice::getServer()->getConnectedCount() > 0;
+    if (gActive && phoneConnected && onWifiMs >= kBleForceOffAfterWifiMs) {
+      // Shutting Bluetooth down with a phone still connected crashed the receiver:
+      // disconnect it first, then stop once it is gone (or 3 s later).
+      if (gKickedAtMs == 0) {
+        gKickedAtMs = nowMs;
+        NimBLEDevice::getAdvertising()->stop();
+        NimBLEServer *server = NimBLEDevice::getServer();
+        for (uint16_t handle : server->getPeerDevices()) server->disconnect(handle);
+        return;
+      }
+      if (nowMs - gKickedAtMs < 3000) return;
+    }
+    if (gActive && !gScanRunning && onWifiMs >= kBleOffAfterWifiMs &&
+        (!NimBLEDevice::getServer()->getConnectedCount() || gKickedAtMs != 0)) {
       Stop();
       gControllerReleased = esp_bt_controller_mem_release(ESP_BT_MODE_BTDM) == ESP_OK;
     }

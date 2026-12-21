@@ -1,6 +1,7 @@
 #include "web/WebServerService.h"
 
 #include <Arduino.h>
+#include <esp_system.h>
 #include <cinttypes>
 #include <cstdio>
 
@@ -192,6 +193,8 @@ void WebServerService::BuildStatusDocument(JsonDocument &document) const {
   document["mqttConnected"] = mqttService_.IsConnected();
   document["heapFree"] = ESP.getFreeHeap();
   document["heapMaxBlock"] = ESP.getMaxAllocHeap();  // biggest single block: what a reply can use
+  document["uptimeS"] = millis() / 1000;
+  document["resetReason"] = static_cast<int>(esp_reset_reason());  // 1 power-on, 3 sw, 4 panic, 5-7 watchdog
   // Wiring check: reset button level (1 = released, 0 = pressed to GND) and the level the
   // firmware drives on the relay pin (0 = LOW = relay on for a low-trigger module).
   JsonObject pins = document.createNestedObject("pins");

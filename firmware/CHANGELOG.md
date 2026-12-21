@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.6 — 2026-12-21
+
+RAM again: with a phone left connected over Bluetooth (nRF Connect) Bluetooth never switched
+off, and with the cloud TLS session the web server stopped accepting connections (phone and PC
+lost the receiver; cloud alerts kept working).
+- The cloud connection waits while Bluetooth is on (setup: first minute on Wi-Fi).
+- Bluetooth switches off at the latest 5 min after joining Wi-Fi, even with a phone connected.
+  The phone is disconnected first, then Bluetooth is shut down (no use of NimBLE after shutdown:
+  a first 0.4.6 build crashed every 60 s there).
+- /api/v1/status: `uptimeS`, `resetReason` (1 power-on, 3 software, 4 panic, 5-7 watchdog).
+
 ## 0.4.5 — 2026-12-21
 
 Factory-reset button feedback: hold 3 s -> both LEDs blink slowly (keep holding, let go to

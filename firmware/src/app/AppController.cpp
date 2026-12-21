@@ -83,8 +83,11 @@ void AppController::Tick() {
   mdnsManager_.Tick(wifiManager_.IsStationConnected() ||
                     wifiManager_.IsAccessPointMode());
   bleProvisioning_.Tick();
+  // RAM: the cloud TLS session and Bluetooth do not fit together (the web server then stops
+  // accepting connections). Bluetooth is only on for setup (first minute on Wi-Fi), so the
+  // cloud connection waits until it is off.
   mqttService_.Tick(nowMs, configManager_.settings(),
-                    wifiManager_.IsStationConnected());
+                    wifiManager_.IsStationConnected() && !bleProvisioning_.IsActive());
   otaManager_.Tick(nowMs);
   webServer_.Tick();
   PublishStateIfDue(nowMs);
