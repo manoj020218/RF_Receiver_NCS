@@ -96,7 +96,6 @@ bool MqttService::Begin(const identity::DeviceIdentity &deviceIdentity,
                         const char *pid) {
   gDeviceIdentity = &deviceIdentity;
   gPid = pid;
-  gClient.setBufferSize(8192);
   gClient.setCallback(MqttCallback);
   return true;
 }
@@ -138,6 +137,9 @@ void MqttService::Tick(uint32_t nowMs, const config::ReceiverSettings &settings,
       gTlsClient.setCACert(kMqttRootCa);
       gTlsClient.setHandshakeTimeout(12);
     }
+    // Cloud broker: status and call events only (under 1 KB). Local brokers also get the
+    // telemetry topics (call history up to ~8 KB).
+    gClient.setBufferSize(tls ? 1536 : 8192);
     gClient.setSocketTimeout(8);
     gClient.setKeepAlive(30);  // the broker publishes "offline" about 45 s after power or line loss
     gClient.setServer(settings.mqttHost, settings.mqttPort);

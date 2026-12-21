@@ -188,6 +188,8 @@ void WebServerService::BuildStatusDocument(JsonDocument &document) const {
   document["apMode"] = wifiManager_.IsAccessPointMode();
   document["wifiConnected"] = wifiManager_.IsStationConnected();
   document["mqttConnected"] = mqttService_.IsConnected();
+  document["heapFree"] = ESP.getFreeHeap();
+  document["heapMaxBlock"] = ESP.getMaxAllocHeap();  // biggest single block: what a reply can use
   document["espNowReady"] = espNowStats.ready;
   document["espNowEnabled"] = espNowStats.enabled;
   document["espNowPeerConfigured"] = espNowStats.peerConfigured;
@@ -354,10 +356,85 @@ void WebServerService::BuildProvisioningDocument(JsonDocument &document) const {
   methods.add("lan_http");
 }
 
+namespace {
+
+// One list entry each: shared by the chunked HTTP replies and the MQTT telemetry documents.
+template <typename Record>
+void FillRemote(JsonObject entry, const Record &r) {
+  entry["slot"] = r.slot;
+  entry["rawCode"] = r.rawCode;
+  entry["remoteId"] = r.remoteId;
+  entry["buttonCode"] = r.buttonCode;
+  entry["name"] = r.name;
+  entry["type"] = static_cast<uint8_t>(r.type);
+  entry["typeName"] = remotes::RemoteButtonTypeName(r.type);
+  entry["siteId"] = r.siteId;
+  entry["wardId"] = r.wardId;
+  entry["roomId"] = r.roomId;
+  entry["bedId"] = r.bedId;
+  entry["enabled"] = r.enabled;
+  entry["lastSeenAtMs"] = r.lastSeenAtMs;
+  entry["pressCountLifetime"] = r.pressCountLifetime;
+}
+
+template <typename Record>
+void FillCall(JsonObject entry, const Record &r, uint32_t nowMs) {
+  entry["callId"] = r.callId;
+  entry["remoteSlot"] = r.remoteSlot;
+  entry["status"] = static_cast<uint8_t>(r.status);
+  entry["statusName"] = CallStatusName(r.status);
+  entry["pressCount"] = r.pressCount;
+  entry["firstPressedAtMs"] = r.firstPressedAtMs;
+  entry["lastPressedAtMs"] = r.lastPressedAtMs;
+  entry["firstPressedAgeMs"] = nowMs - r.firstPressedAtMs;
+  entry["lastPressedAgeMs"] = nowMs - r.lastPressedAtMs;
+  entry["responseDurationMs"] = r.responseDurationMs;
+  entry["remoteName"] = r.remoteName;
+  entry["bedId"] = r.bedId;
+  entry["wardId"] = r.wardId;
+  entry["createdAt"] = r.createdEpoch;
+  entry["lastPressedAt"] = r.lastPressedEpoch;
+  entry["overdue"] = r.overdue;
+  entry["buttonType"] = static_cast<uint8_t>(r.buttonType);
+  entry["buttonTypeName"] = remotes::RemoteButtonTypeName(r.buttonType);
+}
+
+template <typename Record>
+void FillHistory(JsonObject entry, const Record &r) {
+  entry["callId"] = r.callId;
+  entry["remoteSlot"] = r.remoteSlot;
+  entry["remoteId"] = r.remoteId;
+  entry["remoteName"] = r.remoteName;
+  entry["bedId"] = r.bedId;
+  entry["buttonType"] = static_cast<uint8_t>(r.buttonType);
+  entry["buttonTypeName"] = remotes::RemoteButtonTypeName(r.buttonType);
+  entry["firstPressedAtMs"] = r.firstPressedAtMs;
+  entry["lastPressedAtMs"] = r.lastPressedAtMs;
+  entry["attendedAtMs"] = r.attendedAtMs;
+  entry["responseDurationMs"] = r.responseDurationMs;
+  entry["pressCount"] = r.pressCount;
+  entry["wardId"] = r.wardId;
+  entry["createdAt"] = r.createdEpoch;
+  entry["attendedAt"] = r.attendedEpoch;
+  entry["overdue"] = r.overdue;
+  entry["attendMethod"] = calls::AttendMethodName(r.method);
+  entry["attendedBy"] = r.attendedBy;
+}
+
+}  // namespace
+
 void WebServerService::HandleRemotes() {
-  DynamicJsonDocument document(12288);
-  BuildRemotesDocument(document);
-  SendJson(document);
+  const auto *records = remoteService_.repository().Records();
+  BeginJsonList("remotes");
+  bool first = true;
+  for (size_t index = 0; index < remotes::kMaxRemotes; ++index) {
+    if (records[index].slot == 0) continue;
+    StaticJsonDocument<768> item;
+    FillRemote(item.to<JsonObject>(), records[index]);
+    SendJsonListItem(item, first);
+    first = false;
+  }
+  EndJsonList();
 }
 
 void WebServerService::BuildRemotesDocument(JsonDocument &document) const {
@@ -365,28 +442,23 @@ void WebServerService::BuildRemotesDocument(JsonDocument &document) const {
   const auto *records = remoteService_.repository().Records();
   for (size_t index = 0; index < remotes::kMaxRemotes; ++index) {
     if (records[index].slot == 0) continue;
-    JsonObject entry = remotesArray.createNestedObject();
-    entry["slot"] = records[index].slot;
-    entry["rawCode"] = records[index].rawCode;
-    entry["remoteId"] = records[index].remoteId;
-    entry["buttonCode"] = records[index].buttonCode;
-    entry["name"] = records[index].name;
-    entry["type"] = static_cast<uint8_t>(records[index].type);
-    entry["typeName"] = remotes::RemoteButtonTypeName(records[index].type);
-    entry["siteId"] = records[index].siteId;
-    entry["wardId"] = records[index].wardId;
-    entry["roomId"] = records[index].roomId;
-    entry["bedId"] = records[index].bedId;
-    entry["enabled"] = records[index].enabled;
-    entry["lastSeenAtMs"] = records[index].lastSeenAtMs;
-    entry["pressCountLifetime"] = records[index].pressCountLifetime;
+    FillRemote(remotesArray.createNestedObject(), records[index]);
   }
 }
 
 void WebServerService::HandleCalls() {
-  DynamicJsonDocument document(16384);
-  BuildCallsDocument(document);
-  SendJson(document);
+  const uint32_t nowMs = millis();
+  const auto *records = callManager_.Records();
+  BeginJsonList("calls");
+  bool first = true;
+  for (size_t index = 0; index < calls::kMaxActiveCalls; ++index) {
+    if (!records[index].occupied) continue;
+    StaticJsonDocument<1024> item;
+    FillCall(item.to<JsonObject>(), records[index], nowMs);
+    SendJsonListItem(item, first);
+    first = false;
+  }
+  EndJsonList();
 }
 
 void WebServerService::BuildCallsDocument(JsonDocument &document) const {
@@ -395,33 +467,22 @@ void WebServerService::BuildCallsDocument(JsonDocument &document) const {
   const auto *records = callManager_.Records();
   for (size_t index = 0; index < calls::kMaxActiveCalls; ++index) {
     if (!records[index].occupied) continue;
-
-    JsonObject entry = callsArray.createNestedObject();
-    entry["callId"] = records[index].callId;
-    entry["remoteSlot"] = records[index].remoteSlot;
-    entry["status"] = static_cast<uint8_t>(records[index].status);
-    entry["statusName"] = CallStatusName(records[index].status);
-    entry["pressCount"] = records[index].pressCount;
-    entry["firstPressedAtMs"] = records[index].firstPressedAtMs;
-    entry["lastPressedAtMs"] = records[index].lastPressedAtMs;
-    entry["firstPressedAgeMs"] = nowMs - records[index].firstPressedAtMs;
-    entry["lastPressedAgeMs"] = nowMs - records[index].lastPressedAtMs;
-    entry["responseDurationMs"] = records[index].responseDurationMs;
-    entry["remoteName"] = records[index].remoteName;
-    entry["bedId"] = records[index].bedId;
-    entry["wardId"] = records[index].wardId;
-    entry["createdAt"] = records[index].createdEpoch;
-    entry["lastPressedAt"] = records[index].lastPressedEpoch;
-    entry["overdue"] = records[index].overdue;
-    entry["buttonType"] = static_cast<uint8_t>(records[index].buttonType);
-    entry["buttonTypeName"] = remotes::RemoteButtonTypeName(records[index].buttonType);
+    FillCall(callsArray.createNestedObject(), records[index], nowMs);
   }
 }
 
 void WebServerService::HandleCallHistory() {
-  DynamicJsonDocument document(32768);
-  BuildCallHistoryDocument(document, calls::kMaxAttendedCallHistory);
-  SendJson(document);
+  const auto *records = callManager_.AttendedRecords();
+  BeginJsonList("history");
+  bool first = true;
+  for (size_t index = 0; index < calls::kMaxAttendedCallHistory; ++index) {
+    if (!records[index].occupied) continue;
+    StaticJsonDocument<1024> item;
+    FillHistory(item.to<JsonObject>(), records[index]);
+    SendJsonListItem(item, first);
+    first = false;
+  }
+  EndJsonList();
 }
 
 void WebServerService::BuildCallHistoryDocument(JsonDocument &document) const {
@@ -434,25 +495,7 @@ void WebServerService::BuildCallHistoryDocument(JsonDocument &document,
   const auto *records = callManager_.AttendedRecords();
   for (size_t index = 0; index < calls::kMaxAttendedCallHistory && index < limit; ++index) {
     if (!records[index].occupied) continue;
-    JsonObject entry = historyArray.createNestedObject();
-    entry["callId"] = records[index].callId;
-    entry["remoteSlot"] = records[index].remoteSlot;
-    entry["remoteId"] = records[index].remoteId;
-    entry["remoteName"] = records[index].remoteName;
-    entry["bedId"] = records[index].bedId;
-    entry["buttonType"] = static_cast<uint8_t>(records[index].buttonType);
-    entry["buttonTypeName"] = remotes::RemoteButtonTypeName(records[index].buttonType);
-    entry["firstPressedAtMs"] = records[index].firstPressedAtMs;
-    entry["lastPressedAtMs"] = records[index].lastPressedAtMs;
-    entry["attendedAtMs"] = records[index].attendedAtMs;
-    entry["responseDurationMs"] = records[index].responseDurationMs;
-    entry["pressCount"] = records[index].pressCount;
-    entry["wardId"] = records[index].wardId;
-    entry["createdAt"] = records[index].createdEpoch;
-    entry["attendedAt"] = records[index].attendedEpoch;
-    entry["overdue"] = records[index].overdue;
-    entry["attendMethod"] = calls::AttendMethodName(records[index].method);
-    entry["attendedBy"] = records[index].attendedBy;
+    FillHistory(historyArray.createNestedObject(), records[index]);
   }
 }
 

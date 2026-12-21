@@ -7,6 +7,7 @@
 #include <ArduinoJson.h>
 #include <NimBLEDevice.h>
 #include <WiFi.h>
+#include <esp_bt.h>
 
 namespace connectivity {
 
@@ -17,6 +18,16 @@ constexpr char kProvisionWriteUuid[] = "FF01";
 constexpr char kProvisionStatusUuid[] = "FF02";
 constexpr char kProvisionNetworksUuid[] = "FF03";  // 0.3.1: Wi-Fi networks the receiver can see
 constexpr size_t kMaxNetworks = 15;
+// Bluetooth is only for Wi-Fi setup and holds a lot of RAM (with the cloud TLS session the web
+// server could not accept connections any more). Off 60 s after joining Wi-Fi (never while a phone is connected over Bluetooth); back on after 2 min without Wi-Fi.
+constexpr uint32_t kBleOffAfterWifiMs = 60UL * 1000UL;  // never while a phone is connected
+constexpr uint32_t kBleOnAfterNoWifiMs = 2UL * 60UL * 1000UL;
+const identity::DeviceIdentity *gIdentity = nullptr;
+uint32_t gWifiSinceMs = 0;    // station connected since (0 = not connected)
+uint32_t gNoWifiSinceMs = 0;  // station disconnected since (0 = connected)
+// After the first stop the radio controller's RAM is given back to the heap for good
+// (about 30+ KB); Bluetooth then only comes back with a restart.
+bool gControllerReleased = false;
 
 BleProvisioningService *gService = nullptr;
 config::ConfigManager *gConfigManager = nullptr;
@@ -88,7 +99,13 @@ bool BleProvisioningService::Begin(const identity::DeviceIdentity &deviceIdentit
   gService = this;
   gConfigManager = &configManager;
   gWifiManager = &wifiManager;
+  gIdentity = &deviceIdentity;
+  return Start();
+}
 
+bool BleProvisioningService::Start() {
+  if (gActive || gIdentity == nullptr) return gActive;
+  const identity::DeviceIdentity &deviceIdentity = *gIdentity;
   NimBLEDevice::init(std::string(deviceIdentity.bleProvisioningName));
   NimBLEServer *server = NimBLEDevice::createServer();
   NimBLEService *deviceInfo = server->createService("180A");
@@ -115,7 +132,41 @@ bool BleProvisioningService::Begin(const identity::DeviceIdentity &deviceIdentit
   return gActive;
 }
 
+void BleProvisioningService::Stop() {
+  if (!gActive) return;
+  gActive = false;
+  gStatus = nullptr;
+  gNetworks = nullptr;
+  gScanRequested = false;
+  NimBLEDevice::deinit(true);  // frees the Bluetooth stack's RAM
+}
+
+void BleProvisioningService::TickLifecycle(uint32_t nowMs) {
+  if (gWifiManager == nullptr || gIdentity == nullptr) return;
+  const bool wifi = gWifiManager->IsStationConnected();
+  if (wifi) {
+    gNoWifiSinceMs = 0;
+    if (gWifiSinceMs == 0) gWifiSinceMs = nowMs;
+    if (gActive && !gScanRunning && nowMs - gWifiSinceMs >= kBleOffAfterWifiMs &&
+        NimBLEDevice::getServer()->getConnectedCount() == 0) {
+      Stop();
+      gControllerReleased = esp_bt_controller_mem_release(ESP_BT_MODE_BTDM) == ESP_OK;
+    }
+  } else {
+    gWifiSinceMs = 0;
+    if (gNoWifiSinceMs == 0) gNoWifiSinceMs = nowMs;
+    if (!gActive && nowMs - gNoWifiSinceMs >= kBleOnAfterNoWifiMs) {
+      // Wi-Fi gone for 2 min: Bluetooth back for setup. Once its RAM was released that
+      // needs a restart (open calls are kept over a restart).
+      if (gControllerReleased) ESP.restart();
+      else Start();
+    }
+  }
+}
+
 void BleProvisioningService::Tick() {
+  TickLifecycle(millis());
+  if (!gActive) return;
   TickNetworkScan();
   // Tell the phone when the receiver is on the Wi-Fi, and at which address.
   static uint32_t lastCheckMs = 0;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.3 — 2026-12-21
+
+RAM: with the cloud TLS session and Bluetooth both on, the web server could not accept connections
+(app showed 0 buttons, then the receiver stopped answering). Measured free heap 24 KB -> now 87 KB.
+- Button list, open calls and history are sent chunked, one entry at a time (were 12 / 16 / 32 KB blocks).
+- Bluetooth (Wi-Fi setup only) switches off 60 s after joining Wi-Fi, never while a phone is connected,
+  and its controller RAM is released; Wi-Fi lost for 2 min -> restart with Bluetooth on.
+- NimBLE trimmed: peripheral only, 1 connection, 1 bond, 4 CCCDs.
+- MQTT buffer 1.5 KB on the cloud broker (8 KB only for local brokers with telemetry).
+- `heapFree` / `heapMaxBlock` in /api/v1/status.
+- 0.4.2 (not released): first chunked-list attempt.
+
 ## 0.4.1 — 2026-12-21
 
 - Home care mode (`"mode":"home"`, stored as 4) for elders at home: SOS, bathroom help, medicine.

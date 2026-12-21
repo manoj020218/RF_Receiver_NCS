@@ -16,6 +16,9 @@ class BleProvisioningService {
 
  private:
   void TickNetworkScan();
+  void TickLifecycle(uint32_t nowMs);
+  bool Start();
+  void Stop();
 };
 
 }  // namespace connectivity

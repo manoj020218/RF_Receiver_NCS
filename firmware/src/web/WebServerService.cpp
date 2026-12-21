@@ -21,6 +21,29 @@ void SendJson(const JsonDocument &document) {
   gServer.send(200, "application/json", payload);
 }
 
+// {"name":[item,item,...]} sent chunked, one item at a time: a long list never needs one
+// big block of RAM (with TLS and Bluetooth running, a 12 KB block is often not free).
+void BeginJsonList(const char *name) {
+  gServer.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  gServer.send(200, "application/json", "");
+  String head = "{\"";
+  head += name;
+  head += "\":[";
+  gServer.sendContent(head);
+}
+
+void SendJsonListItem(const JsonDocument &item, bool first) {
+  String text;
+  if (!first) text += ',';
+  serializeJson(item, text);
+  gServer.sendContent(text);
+}
+
+void EndJsonList() {
+  gServer.sendContent("]}");
+  gServer.sendContent("");  // last chunk
+}
+
 WebServerService::WebServerService(
     const identity::DeviceIdentity &deviceIdentity,
     config::ConfigManager &configManager, connectivity::WifiManager &wifiManager,
