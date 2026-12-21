@@ -3,7 +3,7 @@ import { FiBell, FiBellOff, FiCheck, FiRepeat, FiUser, FiWifi, FiWifiOff } from 
 
 import { alarmMutedUntil, muteAlarm, unlockAlarmSound, unmuteAlarm } from "./alarm";
 import { sortCalls } from "./alerts";
-import { refreshWatch } from "./backgroundAlerts";
+import { offDutyUntil, refreshWatch, setDuty } from "./backgroundAlerts";
 import { buttonTypeLabel, type Call } from "./api";
 import { ago, bedLabel, clockTime } from "./format";
 import { getMyWards, getNurseName, setMyWards, setNurseName, type SavedReceiver } from "./saved";
@@ -28,6 +28,14 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
     }, 1000);
     return () => clearInterval(t);
   }, []);
+
+  const [offUntil, setOffUntil] = useState(offDutyUntil());
+  const [dutySheet, setDutySheet] = useState(false);
+  const goDuty = (hours: number) => {
+    setDutySheet(false);
+    void setDuty(hours).then(() => setOffUntil(offDutyUntil()));
+  };
+  const offDuty = offUntil !== 0;
 
   const tz = live.status?.time?.tzOffsetMinutes ?? 330;
   const visible = sortCalls(live.calls).filter((c) => myWards.length === 0 || !c.wardId || myWards.includes(c.wardId));
@@ -80,6 +88,37 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
         </div>
         {live.status?.relayOn ? <div className="nc-pill">Siren / strobe ON</div> : null}
       </div>
+
+      <div className={`nc-duty ${offDuty ? "off" : "on"}`}>
+        <span>
+          <b>{offDuty ? "Off duty" : "On duty"}</b>
+          {offDuty
+            ? offUntil > 0
+              ? ` · no alarms on this phone till ${new Date(offUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+              : " · no alarms on this phone"
+            : " · this phone rings for calls"}
+        </span>
+        <button className="sb-btn ghost" onClick={() => (offDuty ? goDuty(0) : setDutySheet(true))} type="button">
+          {offDuty ? "Go on duty" : "Go off duty"}
+        </button>
+      </div>
+      {dutySheet ? (
+        <Sheet onClose={() => setDutySheet(false)} title="Go off duty">
+          <div className="nc-hint" style={{ marginBottom: 10 }}>
+            This phone stops ringing and showing calls and “not reachable” alerts. The siren and other phones keep working.
+          </div>
+          <div className="sb-chiprow">
+            {[1, 4, 8, 12].map((h) => (
+              <button className="sb-pickchip" key={h} onClick={() => goDuty(h)} type="button">
+                For {h} h
+              </button>
+            ))}
+            <button className="sb-pickchip" onClick={() => goDuty(-1)} type="button">
+              Until I switch back
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
 
       <div className="nc-toolbar">
         {mutedUntil ? (

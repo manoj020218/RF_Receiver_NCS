@@ -74,6 +74,48 @@ public class NurseAlertPlugin extends Plugin {
     }
 
     /** Opens Android's "allow running in background / unrestricted battery" prompt. */
+    /** "Receiver not reachable" alert: mode sound | silent | off; snooze = hours (0 = end the snooze). */
+    @PluginMethod
+    public void setOfflineAlert(PluginCall call) {
+        android.content.SharedPreferences.Editor e = NurseAlertService.prefs(getContext()).edit();
+        String mode = call.getString("mode");
+        if (mode != null) e.putString("offlineAlert", mode);
+        Integer hours = call.getInt("snoozeHours");
+        if (hours != null) e.putLong("offlineSnoozeUntil", hours <= 0 ? 0 : System.currentTimeMillis() + hours * 3600000L);
+        e.apply();
+        call.resolve(offlineState());
+    }
+
+    /** hours: 0 = on duty, -1 = off duty until switched back, n = off duty for n hours. */
+    @PluginMethod
+    public void setDuty(PluginCall call) {
+        int hours = call.getInt("offHours", 0);
+        long until = hours == 0 ? 0 : hours < 0 ? -1 : System.currentTimeMillis() + hours * 3600000L;
+        NurseAlertService.prefs(getContext()).edit().putLong("offDutyUntil", until).apply();
+        if (hours != 0) {
+            CloudAlerts.stopRinging();
+            if (NurseAlertService.running) {
+                try {
+                    getContext().startService(new Intent(getContext(), NurseAlertService.class).setAction(NurseAlertService.ACTION_SILENCE));
+                } catch (RuntimeException ignored) { }
+            }
+        }
+        call.resolve(offlineState());
+    }
+
+    @PluginMethod
+    public void getOfflineAlert(PluginCall call) {
+        call.resolve(offlineState());
+    }
+
+    private JSObject offlineState() {
+        JSObject out = new JSObject();
+        out.put("mode", NurseAlertService.prefs(getContext()).getString("offlineAlert", "sound"));
+        out.put("snoozedUntil", NurseAlertService.prefs(getContext()).getLong("offlineSnoozeUntil", 0));
+        out.put("offDutyUntil", NurseAlertService.prefs(getContext()).getLong("offDutyUntil", 0));
+        return out;
+    }
+
     @PluginMethod
     public void openBatterySettings(PluginCall call) {
         Context context = getContext();

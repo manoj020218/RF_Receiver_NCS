@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FiBattery, FiBell, FiInfo, FiPlus, FiSave, FiTrash2, FiWifi, FiZap } from "react-icons/fi";
 
-import { AUTOSTART_BRANDS, backgroundState, backgroundSupported, backgroundWanted, openAutostartSettings, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
+import { AUTOSTART_BRANDS, getOfflineAlert, setOfflineAlert, type OfflineAlert, type OfflineAlertMode, backgroundState, backgroundSupported, backgroundWanted, openAutostartSettings, openBatterySettings, refreshWatch, setBackgroundWanted } from "./backgroundAlerts";
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
@@ -68,6 +68,14 @@ export function SettingsTab({
   const [bgRunning, setBgRunning] = useState(false);
   const [batteryRestricted, setBatteryRestricted] = useState(false);
   const [maker, setMaker] = useState("");
+  const [offline, setOffline] = useState<OfflineAlert>({ mode: "sound", snoozedUntil: 0 });
+  useEffect(() => {
+    void getOfflineAlert().then(setOffline);
+  }, []);
+  const updateOffline = (o: { mode?: OfflineAlertMode; snoozeHours?: number }) => {
+    void setOfflineAlert(o).then((r) => r && setOffline(r));
+  };
+  const offlineSnoozed = offline.snoozedUntil > Date.now();
 
   // Re-read when coming back from Android's battery screen.
   useEffect(() => {
@@ -212,6 +220,40 @@ export function SettingsTab({
                   Open Autostart settings
                 </button>
               </div>
+            ) : null}
+            <div style={{ marginTop: 14, marginBottom: 6, fontWeight: 700, fontSize: 13 }}>When the receiver is not reachable</div>
+            <div className="sb-chiprow">
+              {([
+                ["sound", "Alert once"],
+                ["silent", "Silent notice"],
+                ["off", "Don't alert"],
+              ] as const).map(([m, label]) => (
+                <button className={`sb-pickchip ${offline.mode === m ? "on" : ""}`} key={m} onClick={() => updateOffline({ mode: m })} type="button">
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="nc-hint">
+              {offline.mode === "sound"
+                ? "After 2 minutes out of reach the phone sounds once; it stays quiet for the next 12 hours (lunch break, going home)."
+                : offline.mode === "silent"
+                  ? "Only a silent notification, no sound."
+                  : "No notice when the phone loses the receiver. Calls still ring whenever the phone can reach it."}
+            </div>
+            {offline.mode !== "off" ? (
+              offlineSnoozed ? (
+                <button className="sb-btn ghost" onClick={() => updateOffline({ snoozeHours: 0 })} type="button">
+                  Snoozed until {new Date(offline.snoozedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · turn back on
+                </button>
+              ) : (
+                <div className="sb-chiprow">
+                  {[1, 8, 12].map((h) => (
+                    <button className="sb-pickchip" key={h} onClick={() => updateOffline({ snoozeHours: h })} type="button">
+                      Snooze {h} h
+                    </button>
+                  ))}
+                </div>
+              )
             ) : null}
             {bgOn && !bgRunning ? (
               <button className="sb-btn ghost" onClick={refreshWatch} style={{ marginTop: 8 }} type="button">

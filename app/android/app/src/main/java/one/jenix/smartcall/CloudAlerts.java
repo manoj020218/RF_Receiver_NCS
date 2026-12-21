@@ -43,6 +43,7 @@ final class CloudAlerts {
     static final String CH_STATUS = "cloud-status";
     static final String ACTION_ATTEND = "one.jenix.smartcall.CLOUD_ATTEND";
     static final String ACTION_SILENCE = "one.jenix.smartcall.CLOUD_SILENCE";
+    static final String ACTION_SNOOZE_OFFLINE = "one.jenix.smartcall.CLOUD_SNOOZE_OFFLINE";
     static final long ALARM_MS = 20000;
     static final long SHORT_MS = 2500;
 
@@ -194,16 +195,23 @@ final class CloudAlerts {
     }
 
     static void postStatus(Context c, int id, String title, String body) {
+        postStatus(c, id, title, body, false);
+    }
+
+    static void postStatus(Context c, int id, String title, String body, boolean snoozable) {
         channels(c);
-        Notification n = new NotificationCompat.Builder(c, CH_STATUS)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_STATUS)
             .setSmallIcon(R.drawable.ic_stat_nurse)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openApp(c))
-            .setAutoCancel(true)
-            .build();
-        notify(c, id, n);
+            .setAutoCancel(true);
+        if (snoozable) {
+            Intent snooze = new Intent(c, CloudActionReceiver.class).setAction(ACTION_SNOOZE_OFFLINE).putExtra("notificationId", id);
+            b.addAction(0, "Snooze 8 h", PendingIntent.getBroadcast(c, id, snooze, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        notify(c, id, b.build());
     }
 
     static void cancel(Context c, int id) {

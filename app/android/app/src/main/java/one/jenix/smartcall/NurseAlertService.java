@@ -56,6 +56,7 @@ public class NurseAlertService extends Service {
     static final String ACTION_STOP = "one.jenix.smartcall.STOP";
     static final String ACTION_ATTEND = "one.jenix.smartcall.ATTEND";
     static final String ACTION_SILENCE = "one.jenix.smartcall.SILENCE";
+    static final String ACTION_SNOOZE_OFFLINE = "one.jenix.smartcall.SNOOZE_OFFLINE";
     static final String EXTRA_CALL = "callId";
 
     static final String CH_WATCH = "nurse-watch";
@@ -64,7 +65,10 @@ public class NurseAlertService extends Service {
     static final int ID_OFFLINE = 2;
 
     static final long POLL_MS = 3000;
-    static final long OFFLINE_ALERT_MS = 60000;
+    static final long OFFLINE_ALERT_MS = 120000;
+    /** "Receiver not reachable" rings at most once in this time; later drops only show a silent notice. */
+    static final long OFFLINE_SOUND_GAP_MS = 12L * 60 * 60 * 1000;
+    static final long OFFLINE_SNOOZE_MS = 8L * 60 * 60 * 1000;
     static final long ALARM_MS = 6000;
     static final long REMINDER_MS = 1500;
 
@@ -143,7 +147,9 @@ public class NurseAlertService extends Service {
         startInForeground(watchNotification("Connecting to the receiver…"));
         running = true;
         KeepAlive.scheduleChecks(this);
-        if (ACTION_SILENCE.equals(action)) {
+        if (ACTION_SNOOZE_OFFLINE.equals(action)) {
+            snoozeOffline(this);
+        } else if (ACTION_SILENCE.equals(action)) {
             main.post(this::stopRinging);
         } else if (ACTION_ATTEND.equals(action)) {
             final String callId = intent.getStringExtra(EXTRA_CALL);
@@ -257,6 +263,10 @@ public class NurseAlertService extends Service {
         updateWatch("Receiver not reachable — check Wi-Fi");
         if (!offlineNotified && now - offlineSince > OFFLINE_ALERT_MS) {
             offlineNotified = true;
+            String mode = offlineAlertMode(this);
+            if ("off".equals(mode)) return;
+            Intent snooze = new Intent(this, NurseAlertService.class).setAction(ACTION_SNOOZE_OFFLINE);
+            PendingIntent snoozePi = PendingIntent.getService(this, 4, snooze, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new NotificationCompat.Builder(this, CH_ALARM)
                 .setSmallIcon(R.drawable.ic_stat_nurse)
                 .setContentTitle("SmartCall receiver not reachable")
@@ -266,10 +276,11 @@ public class NurseAlertService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
                 .setContentIntent(openAppIntent())
+                .addAction(0, "Snooze 8 h", snoozePi)
                 .setAutoCancel(true)
                 .build();
             notifications.notify(ID_OFFLINE, n);
-            ring(REMINDER_MS);
+            if (offlineSoundDue(this)) ring(REMINDER_MS);
         }
     }
 
@@ -279,6 +290,7 @@ public class NurseAlertService extends Service {
         boolean alarm = false;
         boolean reminder = false;
         int visible = 0;
+        boolean duty = onDuty(this);
         for (int i = 0; i < calls.length(); i++) {
             JSONObject call = calls.optJSONObject(i);
             if (call == null) continue;
@@ -290,7 +302,7 @@ public class NurseAlertService extends Service {
             String ward = call.optString("wardId", "");
             if (!myWards.isEmpty() && !ward.isEmpty() && !myWards.contains(ward)) continue;
             visible++;
-            if (known == null) continue;   // first answer after a fresh install: no alarm for old calls
+            if (known == null || !duty) continue;   // first answer after install, or off duty: no alarm
             int[] old = known.get(id);
             if (old == null) {
                 alarm = true;
@@ -315,7 +327,8 @@ public class NurseAlertService extends Service {
         else if (reminder) ring(REMINDER_MS);
 
         String name = prefs(this).getString("receiverName", "Receiver");
-        updateWatch(visible == 0 ? "No open calls · " + name
+        if (!duty) updateWatch("Off duty · no alarms on this phone");
+        else updateWatch(visible == 0 ? "No open calls · " + name
             : visible == 1 ? "1 call waiting" : visible + " calls waiting");
     }
 
@@ -554,6 +567,37 @@ public class NurseAlertService extends Service {
         } catch (Exception ignored) {
         }
         prefs(this).edit().putString("snapshot", json.toString()).apply();
+    }
+
+    // ---- "receiver not reachable" alert (also used for the cloud "offline" push) ----
+
+    /** Off duty (like a disarmed alarm system): this phone does not ring or notify for calls. */
+    static boolean onDuty(Context c) {
+        long until = prefs(c).getLong("offDutyUntil", 0);
+        return until == 0 || (until > 0 && System.currentTimeMillis() >= until);
+    }
+
+    /** "sound" (at most once per 12 h), "silent" or "off"; "off" while snoozed or off duty. */
+    static String offlineAlertMode(Context c) {
+        if (!onDuty(c)) return "off";
+        if (System.currentTimeMillis() < prefs(c).getLong("offlineSnoozeUntil", 0)) return "off";
+        return prefs(c).getString("offlineAlert", "sound");
+    }
+
+    /** True (and remembered) when this offline alert may make a sound. */
+    static boolean offlineSoundDue(Context c) {
+        if (!"sound".equals(offlineAlertMode(c))) return false;
+        long now = System.currentTimeMillis();
+        if (now - prefs(c).getLong("offlineRangAt", 0) < OFFLINE_SOUND_GAP_MS) return false;
+        prefs(c).edit().putLong("offlineRangAt", now).apply();
+        return true;
+    }
+
+    static void snoozeOffline(Context c) {
+        prefs(c).edit().putLong("offlineSnoozeUntil", System.currentTimeMillis() + OFFLINE_SNOOZE_MS).apply();
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.cancel(ID_OFFLINE);
+        Toast.makeText(c.getApplicationContext(), "No “not reachable” alerts for 8 hours", Toast.LENGTH_SHORT).show();
     }
 
     // ---- labels (same as the app) ----

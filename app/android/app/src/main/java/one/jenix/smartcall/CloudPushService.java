@@ -35,7 +35,7 @@ public class CloudPushService extends FirebaseMessagingService {
                 boolean localWatching = NurseAlertService.running
                     && deviceId.equals(NurseAlertService.prefs(this).getString("deviceId", ""))
                     && System.currentTimeMillis() - NurseAlertService.localOkAt < LOCAL_FRESH_MS;
-                if (localWatching) return;
+                if (localWatching || !NurseAlertService.onDuty(this)) return;
                 boolean reminder = "call_repeated".equals(d.get("event"));
                 CloudAlerts.postCall(this, deviceId, callId, title, body, false);
                 CloudAlerts.ring(this, reminder ? CloudAlerts.SHORT_MS * 2 : CloudAlerts.ALARM_MS);
@@ -48,10 +48,13 @@ public class CloudPushService extends FirebaseMessagingService {
                 CloudAlerts.stopRinging();
                 break;
             }
-            case "offline":
-                CloudAlerts.postStatus(this, statusId(deviceId), orEmpty(d.get("title"), "Receiver offline"), orEmpty(d.get("body"), name));
-                CloudAlerts.ring(this, CloudAlerts.SHORT_MS);
+            case "offline": {
+                // Same setting and snooze as the local "receiver not reachable" alert.
+                if ("off".equals(NurseAlertService.offlineAlertMode(this))) break;
+                CloudAlerts.postStatus(this, statusId(deviceId), orEmpty(d.get("title"), "Receiver offline"), orEmpty(d.get("body"), name), true);
+                if (NurseAlertService.offlineSoundDue(this)) CloudAlerts.ring(this, CloudAlerts.SHORT_MS);
                 break;
+            }
             case "online":
             case "linked":
                 CloudAlerts.postStatus(this, statusId(deviceId), orEmpty(d.get("title"), "Receiver online"), orEmpty(d.get("body"), name));

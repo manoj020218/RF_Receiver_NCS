@@ -12,6 +12,11 @@ public class CloudActionReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         CloudAlerts.stopRinging();
         String action = intent.getAction();
+        if (CloudAlerts.ACTION_SNOOZE_OFFLINE.equals(action)) {
+            NurseAlertService.snoozeOffline(context);
+            CloudAlerts.cancel(context, intent.getIntExtra("notificationId", 0));
+            return;
+        }
         String deviceId = intent.getStringExtra("deviceId");
         String callId = intent.getStringExtra("callId");
         if (deviceId == null || callId == null) return; // swiped away: silence only

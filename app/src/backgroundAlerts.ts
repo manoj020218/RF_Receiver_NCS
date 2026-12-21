@@ -16,9 +16,55 @@ type NurseAlertPlugin = {
   stop(): Promise<State>;
   status(): Promise<State>;
   mute(options: { minutes: number }): Promise<void>;
+  setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number }): Promise<OfflineAlert>;
+  getOfflineAlert(): Promise<OfflineAlert>;
+  setDuty(options: { offHours: number }): Promise<OfflineAlert>;
   openBatterySettings(): Promise<void>;
   openAutostartSettings(): Promise<void>;
 };
+
+/** "Receiver not reachable" alert: sound (at most once per 12 h), silent notice, or none. */
+export type OfflineAlertMode = "sound" | "silent" | "off";
+export type OfflineAlert = { mode: OfflineAlertMode; snoozedUntil: number; offDutyUntil?: number };
+
+/**
+ * On / off duty (like arming / disarming an alarm system). Off duty: this phone does not ring
+ * or notify for calls, open or closed. 0 = on duty, -1 = off until switched on, else epoch ms.
+ */
+const DUTY_KEY = "smartcall:off-duty-until";
+
+export function offDutyUntil(): number {
+  try {
+    const v = Number(window.localStorage.getItem(DUTY_KEY) || 0);
+    if (v > 0 && Date.now() >= v) return 0;
+    return v;
+  } catch {
+    return 0;
+  }
+}
+
+export const onDuty = () => offDutyUntil() === 0;
+
+/** offHours: 0 = on duty, -1 = off until switched back on, n = off for n hours. */
+export async function setDuty(offHours: number): Promise<void> {
+  const until = offHours === 0 ? 0 : offHours < 0 ? -1 : Date.now() + offHours * 3600000;
+  try {
+    window.localStorage.setItem(DUTY_KEY, String(until));
+  } catch {
+    /* ignore */
+  }
+  if (backgroundSupported()) await NurseAlert.setDuty({ offHours }).catch(() => undefined);
+}
+
+export async function getOfflineAlert(): Promise<OfflineAlert> {
+  if (!backgroundSupported()) return { mode: "sound", snoozedUntil: 0 };
+  return NurseAlert.getOfflineAlert().catch(() => ({ mode: "sound" as const, snoozedUntil: 0 }));
+}
+
+export async function setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number }): Promise<OfflineAlert | null> {
+  if (!backgroundSupported()) return null;
+  return NurseAlert.setOfflineAlert(options).catch(() => null);
+}
 
 const NurseAlert = registerPlugin<NurseAlertPlugin>("NurseAlert");
 const PREF = "nursecall:background-alarm";
