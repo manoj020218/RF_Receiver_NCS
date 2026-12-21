@@ -69,6 +69,8 @@ public class NurseAlertService extends Service {
     static final long REMINDER_MS = 1500;
 
     static volatile boolean running = false;
+    /** Last time the local watch reached the receiver (cloud pushes then leave the alarm to it). */
+    static volatile long localOkAt = 0;
 
     private HandlerThread thread;
     private Handler worker;
@@ -235,6 +237,7 @@ public class NurseAlertService extends Service {
             return;
         }
         failures = 0;
+        localOkAt = System.currentTimeMillis();
         offlineSince = 0;
         if (offlineNotified) {
             offlineNotified = false;

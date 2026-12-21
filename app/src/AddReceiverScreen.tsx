@@ -1,13 +1,26 @@
 import { useState } from "react";
-import { FiArrowLeft, FiBluetooth, FiCheckCircle, FiRadio, FiWifi } from "react-icons/fi";
+import { FiArrowLeft, FiBluetooth, FiCheckCircle, FiKey, FiRadio, FiWifi } from "react-icons/fi";
 
 import { BleSetupSheet, bleSupported } from "./BleSetup";
 
 import { prepareNotifications, unlockAlarmSound } from "./alarm";
 import { HOTSPOT_HOST, receiverApi } from "./api";
+import { cloudErrorText, cloudSupported, joinWithCode, type CloudHome } from "./cloud";
 import type { SavedReceiver } from "./saved";
 
-export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedReceiver) => void; onBack?: () => void }) {
+export function AddReceiverScreen({
+  onAdded,
+  onJoined,
+  onBack
+}: {
+  onAdded: (r: SavedReceiver) => void;
+  onJoined: (home: CloudHome) => void;
+  onBack?: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [joinError, setJoinError] = useState("");
+  const [joining, setJoining] = useState(false);
+  const cleanCode = code.replace(/[^A-Z0-9]/g, "");
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -120,6 +133,46 @@ export function AddReceiverScreen({ onAdded, onBack }: { onAdded: (r: SavedRecei
       </button>
 
       {error ? <div className="nc-error">{error}</div> : null}
+
+      {cloudSupported() ? (
+        <>
+          <div className="sb-sec" style={{ marginTop: 22 }}>
+            <h3>Family phone away from home?</h3>
+          </div>
+          <div className="nc-hint" style={{ marginBottom: 10 }}>
+            Join with the code from a phone that set up alerts away from home (Settings › Alerts away from home › Add another phone).
+          </div>
+          <div className="sb-field">
+            <label>
+              <FiKey size={12} /> Code
+            </label>
+            <input
+              autoCapitalize="characters"
+              maxLength={9}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="ABCD 2345"
+              type="text"
+              value={code}
+            />
+          </div>
+          <button
+            className="sb-btn ghost"
+            disabled={joining || cleanCode.length < 8}
+            onClick={() => {
+              setJoining(true);
+              setJoinError("");
+              joinWithCode(cleanCode)
+                .then(onJoined)
+                .catch((e: unknown) => setJoinError(cloudErrorText(e)))
+                .finally(() => setJoining(false));
+            }}
+            type="button"
+          >
+            <FiKey size={14} /> {joining ? "Joining…" : "Join with a code"}
+          </button>
+          {joinError ? <div className="nc-error">{joinError}</div> : null}
+        </>
+      ) : null}
 
       {bleOpen ? (
         <BleSetupSheet

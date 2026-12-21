@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RingerModePlugin.class);
         registerPlugin(NurseAlertPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
+        registerPlugin(CloudAlertsPlugin.class);
         super.onCreate(savedInstanceState);
         connectivity = getSystemService(ConnectivityManager.class);
         try {

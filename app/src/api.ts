@@ -98,6 +98,18 @@ export type Remote = {
   pressCountLifetime: number;
 };
 
+export type CloudConfig = {
+  enabled: boolean;
+  host: string;
+  port: number;
+  username: string;
+  passwordSet: boolean;
+  connected: boolean;
+  clockSet: boolean;
+};
+
+export type CloudPatch = { enabled?: boolean; host?: string; port?: number; username?: string; password?: string };
+
 export type RelayMode = "pulse" | "timed" | "until_attended" | "off";
 
 export type NurseSettings = {
@@ -186,6 +198,9 @@ export function receiverApi(host: string) {
     setTime: (epoch: number, tzOffsetMinutes: number) =>
       post<TimeInfo & { changed: boolean }>(host, "/time", { epoch, tzOffsetMinutes }),
     joinWifi: (ssid: string, password: string) => put<unknown>(host, "/network", { wifiSsid: ssid, wifiPassword: password }),
+    /** Cloud alerts broker login (firmware 0.4.0+; older receivers answer 404). Does not touch Wi-Fi. */
+    cloud: () => request<CloudConfig>(host, "/cloud"),
+    setCloud: (patch: CloudPatch) => put<unknown>(host, "/cloud", patch),
     restart: () => post<unknown>(host, "/system/restart"),
     factoryReset: () => post<unknown>(host, "/system/factory-reset", { confirm: "RESET" }),
     otaStatus: () => request<Record<string, unknown>>(host, "/ota/status"),

@@ -247,4 +247,41 @@ void WebServerService::HandleNetworkUpdate() {
                    : "{\"status\":\"save_failed\"}");
 }
 
+// Cloud alerts (home care): broker login only. Unlike PUT /config this does not
+// touch Wi-Fi, so the phone stays connected while it links the receiver.
+void WebServerService::HandleCloudGet() {
+  const auto &settings = configManager_.settings();
+  StaticJsonDocument<384> document;
+  document["enabled"] = settings.mqttEnabled != 0;
+  document["host"] = settings.mqttHost;
+  document["port"] = settings.mqttPort;
+  document["username"] = settings.mqttUsername;
+  document["passwordSet"] = settings.mqttPassword[0] != '\0';
+  document["connected"] = mqttService_.IsConnected();
+  document["clockSet"] = time(nullptr) > 1700000000;
+  String body;
+  serializeJson(document, body);
+  Server().send(200, "application/json", body);
+}
+
+void WebServerService::HandleCloudPut() {
+  StaticJsonDocument<512> request;
+  if (deserializeJson(request, Server().arg("plain")) != DeserializationError::Ok) {
+    Server().send(400, "application/json", "{\"status\":\"invalid_json\"}");
+    return;
+  }
+  auto settings = configManager_.settings();
+  settings.mqttEnabled = (request["enabled"] | (settings.mqttEnabled != 0)) ? 1 : 0;
+  strlcpy(settings.mqttHost, request["host"] | settings.mqttHost, sizeof(settings.mqttHost));
+  settings.mqttPort = request["port"] | settings.mqttPort;
+  strlcpy(settings.mqttUsername, request["username"] | settings.mqttUsername,
+          sizeof(settings.mqttUsername));
+  if (request.containsKey("password")) {
+    strlcpy(settings.mqttPassword, request["password"] | "", sizeof(settings.mqttPassword));
+  }
+  const bool ok = configManager_.Save(settings);
+  Server().send(ok ? 200 : 500, "application/json",
+                ok ? "{\"status\":\"cloud_saved\"}" : "{\"status\":\"save_failed\"}");
+}
+
 }  // namespace web

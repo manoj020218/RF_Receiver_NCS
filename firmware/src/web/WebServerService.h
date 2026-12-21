@@ -92,6 +92,8 @@ class WebServerService {
   void HandleOtaCloud();
   void HandleProvisioningInfo();
   void HandleNetworkUpdate();
+  void HandleCloudGet();
+  void HandleCloudPut();
   void HandleUpdateDone();
   void HandleUpdateUpload();
   void PublishSystemEvent(const events::SystemEvent &event);

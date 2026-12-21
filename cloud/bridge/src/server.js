@@ -85,10 +85,21 @@ function start(env = process.env) {
   };
 
   const server = http.createServer((req, res) => {
+    // The app's web view (https://localhost) calls this API; auth is a bearer key, never a cookie.
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "content-type, authorization",
+      "access-control-max-age": "86400",
+    };
     const send = (status, body) => {
-      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...cors });
       res.end(JSON.stringify(body));
     };
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, cors);
+      return res.end();
+    }
     const path = req.url.split("?")[0].replace(/^\/cloud/, "").replace(/\/+$/, "");
     if (req.method === "GET" && (path === "/v1/health" || path === "")) {
       return send(200, { ok: true, mqtt: client.connected, push: push.enabled });

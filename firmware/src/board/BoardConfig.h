@@ -20,10 +20,15 @@ inline constexpr BoardProfile kBoardProfile{
         GPIO_NUM_3,
         GPIO_NUM_8,
         GPIO_NUM_5,
-        kUnusedGpio,
-        kUnusedGpio,
-        GPIO_NUM_7,   // relay: no strapping role, stays low through boot
+        kUnusedGpio,  // buzzer
+        GPIO_NUM_1,   // factory-reset button to GND (internal pull-up), hold 10 s
+        GPIO_NUM_7,   // relay module input, ACTIVE LOW (see kRelayActiveLow)
     },
 };
+
+// Relay module with a low-level trigger: LOW = relay on, HIGH = off. The pin is driven
+// HIGH before it becomes an output; until the firmware runs it floats, and the module's
+// own input pull-up (or a 10 k pull-up to 3.3 V on our PCB) keeps the relay off.
+inline constexpr bool kRelayActiveLow = true;
 
 }  // namespace board

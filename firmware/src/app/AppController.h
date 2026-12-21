@@ -55,6 +55,7 @@ class AppController {
   void CheckHold(uint32_t nowMs);
   void FinishPress(uint32_t nowMs);
   void TickNurse(uint32_t nowMs);
+  void TickResetButton(uint32_t nowMs);
   void PublishCallEvent(events::SystemEventType type,
                         const calls::ActiveCallRecord &call, const char *message,
                         uint32_t nowMs);
@@ -98,6 +99,10 @@ class AppController {
   char otaRequestedVersion_[32]{};
   bool statusLedInitialized_ = false;
   bool externalSignalLedInitialized_ = false;
+  // Factory-reset button: armed only after it has been seen released once (a stuck or
+  // shorted button at power-up never erases anything).
+  bool resetArmed_ = false;
+  uint32_t resetPressedMs_ = 0;
   bool onlineEventPending_ = true;
 };
 

@@ -23,7 +23,7 @@ AppController::AppController()
                  bleProvisioning_, espNowService_) {}
 
 esp_err_t AppController::Start() {
-  relay_.Begin(board::kBoardProfile.pins.relayGpio);   // first: relay off as early as possible
+  relay_.Begin(board::kBoardProfile.pins.relayGpio, board::kRelayActiveLow);   // first: relay off as early as possible
   InitializeStatusLed();
   InitializeExternalSignalLed();
 
@@ -109,6 +109,7 @@ void AppController::Tick() {
   }
 
   TickNurse(nowMs);
+  TickResetButton(nowMs);
 
   HandleOtaState(nowMs);
   if (restartAtMs_ != 0 &&

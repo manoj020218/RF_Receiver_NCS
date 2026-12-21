@@ -7,6 +7,7 @@
 
 #include <cstring>
 
+#include "config/FactoryReset.h"
 #include "web/WebServerShared.h"
 
 namespace web {
@@ -26,11 +27,7 @@ void WebServerService::HandleFactoryReset() {
     Server().send(400, "application/json", "{\"error\":\"send {\\\"confirm\\\":\\\"RESET\\\"}\"}");
     return;
   }
-  for (const char *path : {"/remotes.bin", "/active_calls.bin", "/attended_calls.bin",
-                           "/rf_profiles.bin", "/config/backup.json"}) {
-    LittleFS.remove(path);
-  }
-  nvs_flash_erase();   // network, nurse settings, mode
+  config::EraseEverything();
   Server().send(200, "application/json", "{\"status\":\"factory_reset\"}");
   delay(400);
   ESP.restart();

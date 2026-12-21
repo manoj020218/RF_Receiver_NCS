@@ -23,7 +23,7 @@ void TestDefaultIsOnePulseOf200ms() {
   nurse::NurseSettings s{};
   TEST_ASSERT_EQUAL_INT(static_cast<int>(nurse::RelayMode::kPulse), static_cast<int>(s.relayMode));
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   TEST_ASSERT_EQUAL_INT(0, g_pinLevel);   // off at start
   relay.Trigger(s, 1000);
   TEST_ASSERT_TRUE(relay.IsOn());
@@ -39,7 +39,7 @@ void TestThreePulses() {
   s.pulseMs = 500;
   s.pulseGapMs = 500;
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   TEST_ASSERT_EQUAL_UINT32(1500, OnTime(relay, s, 1, 0, 10000));
 }
@@ -49,7 +49,7 @@ void TestTimedOneMinute() {
   s.relayMode = nurse::RelayMode::kTimed;
   s.onSeconds = 60;
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   TEST_ASSERT_EQUAL_UINT32(60000, OnTime(relay, s, 1, 0, 120000));
 }
@@ -59,7 +59,7 @@ void TestUntilAttendedStopsWhenNoCallsLeft() {
   s.relayMode = nurse::RelayMode::kUntilAttended;
   s.onSeconds = 0;   // no limit
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   TEST_ASSERT_EQUAL_UINT32(30000, OnTime(relay, s, 1, 0, 30000));
   relay.Tick(s, 0, 30000);
@@ -71,7 +71,7 @@ void TestUntilAttendedLimitAndRetrigger() {
   s.relayMode = nurse::RelayMode::kUntilAttended;
   s.onSeconds = 10;
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   TEST_ASSERT_EQUAL_UINT32(10000, OnTime(relay, s, 1, 0, 20000));
   relay.Trigger(s, 20000);   // overdue reminder turns it back on
@@ -82,7 +82,7 @@ void TestOffModeNeverDrives() {
   nurse::NurseSettings s{};
   s.relayMode = nurse::RelayMode::kOff;
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   TEST_ASSERT_EQUAL_UINT32(0, OnTime(relay, s, 1, 0, 5000));
 }
@@ -90,7 +90,7 @@ void TestOffModeNeverDrives() {
 void TestRepeatedTriggerRestartsPulse() {
   nurse::NurseSettings s{};
   nurse::RelayService relay;
-  relay.Begin(GPIO_NUM_7);
+  relay.Begin(GPIO_NUM_7, true);
   relay.Trigger(s, 0);
   OnTime(relay, s, 1, 0, 100);
   relay.Trigger(s, 100);   // second call 100 ms later: a full 200 ms from then

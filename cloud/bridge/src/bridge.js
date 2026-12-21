@@ -21,6 +21,9 @@ const PENDING_MS = 15 * 60 * 1000;
 const INVITE_MS = 15 * 60 * 1000;
 const OFFLINE_ALERT_MS = 2 * 60 * 1000;
 const MAX_PHONES = 10;
+// An open call rings the caretakers again every 2 minutes, at most 5 times, until attended.
+const REMINDER_MS = 2 * 60 * 1000;
+const MAX_REMINDERS = 5;
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const BUTTON = {
@@ -43,6 +46,7 @@ class HttpError extends Error {
 
 function createBridge({ store, push, mosquitto, publish, log, broker, now = () => Date.now() }) {
   const offlineTimers = new Map();
+  const reminders = new Map(); // deviceId/callId -> timer
   const openCalls = new Map(); // deviceId -> Map(callId -> call)
   // Invite codes stay in memory only: each carries the receiver's key for the joining phone.
   const invites = new Map(); // code -> {deviceId, key, expires}
@@ -294,23 +298,42 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
         repeat: p.repeatCount || 0,
       };
       if (!call.callId) return;
+      const isNew = !calls.has(call.callId);
       calls.set(call.callId, call);
-      sendToPhones(d, {
+      const push = (event, title) => sendToPhones(d, {
         kind: "call",
-        event: type,
+        event,
         callId: call.callId,
-        title: type === "call_overdue" ? `${what} still waiting` : what,
+        title,
         body: [where, d.name].filter(Boolean).join(" · "),
         buttonType: String(call.buttonType),
         at: String(call.at),
         repeat: String(call.repeat),
       }, 600);
+      push(type, type === "call_overdue" ? `${what} still waiting` : what);
+      if (isNew) {
+        const key = `${d.deviceId}/${call.callId}`;
+        clearInterval(reminders.get(key));
+        let count = 0;
+        reminders.set(key, setInterval(() => {
+          count += 1;
+          if (!calls.has(call.callId) || store.devices[d.deviceId] !== d || count > MAX_REMINDERS) {
+            clearInterval(reminders.get(key));
+            reminders.delete(key);
+            return;
+          }
+          push("call_reminder", `${what} still waiting`);
+        }, REMINDER_MS));
+        reminders.get(key).unref?.(); // never keeps the process alive on its own
+      }
       return;
     }
     if (type === "call_attended" || type === "call_cleared") {
       const callId = clip(p.callId, 23);
       if (!callId) return;
       calls.delete(callId);
+      clearInterval(reminders.get(`${d.deviceId}/${callId}`));
+      reminders.delete(`${d.deviceId}/${callId}`);
       sendToPhones(d, {
         kind: "cleared",
         callId,
@@ -325,7 +348,10 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
     api: { link, invite, join, updatePhone, removePhone, unlink, status, attend, test },
     onMessage,
     expirePending,
-    stop() { for (const t of offlineTimers.values()) clearTimeout(t); },
+    stop() {
+      for (const t of offlineTimers.values()) clearTimeout(t);
+      for (const t of reminders.values()) clearInterval(t);
+    },
   };
 }
 

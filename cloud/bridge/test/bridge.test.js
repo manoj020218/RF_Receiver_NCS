@@ -129,6 +129,26 @@ test("offline for 2 minutes alerts once, back online tells the phones", async (t
   assert.equal(s.pushes.at(-1).data.kind, "online");
 });
 
+test("an open call rings again every 2 minutes, at most 5 times, until attended", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const s = setup();
+  await linked(s);
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_activated", payload: { callId: "c5", buttonType: 1 } });
+  const reminders = () => s.pushes.filter((p) => p.data.event === "call_reminder").length;
+  t.mock.timers.tick(2 * 60 * 1000);
+  assert.equal(reminders(), 1);
+  assert.equal(s.pushes.at(-1).data.title, "SOS still waiting");
+  // a repeat press does not start a second reminder series
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_repeated", payload: { callId: "c5", buttonType: 1, repeatCount: 2 } });
+  t.mock.timers.tick(20 * 60 * 1000);
+  assert.equal(reminders(), 5);
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_activated", payload: { callId: "c6", buttonType: 6 } });
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_attended", payload: { callId: "c6" } });
+  t.mock.timers.tick(10 * 60 * 1000);
+  assert.equal(reminders(), 5);
+  s.bridge.stop();
+});
+
 test("dead phone tokens are dropped", async () => {
   const s = setup();
   const r = await linked(s);

@@ -5,6 +5,7 @@ import { AUTOSTART_BRANDS, backgroundState, backgroundSupported, backgroundWante
 
 import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
+import { CloudSection } from "./CloudSection";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { activeMode, type ServiceMode } from "./modes";
 import { ModePicker } from "./ModePicker";
@@ -332,6 +333,8 @@ export function SettingsTab({
         </button>
       </div>
 
+      <CloudSection live={live} receiver={receiver} />
+
       <MaintenanceSection live={live} />
 
       <div className="sb-danger">
@@ -350,7 +353,7 @@ export function SettingsTab({
 
       <div className="sb-info">
         <FiInfo size={14} style={{ flex: "0 0 auto" }} />
-        <span>Jenix SmartCall app {__APP_VERSION__}. Works without internet.</span>
+        <span>Jenix SmartCall app {__APP_VERSION__}. Works without internet; only “Alerts away from home” uses it.</span>
       </div>
     </>
   );

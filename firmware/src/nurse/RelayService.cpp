@@ -4,17 +4,18 @@
 
 namespace nurse {
 
-void RelayService::Begin(gpio_num_t pin) {
+void RelayService::Begin(gpio_num_t pin, bool activeLow) {
   pin_ = pin;
+  activeLow_ = activeLow;
   if (pin_ == GPIO_NUM_NC) return;
-  digitalWrite(static_cast<int>(pin_), LOW);
+  digitalWrite(static_cast<int>(pin_), activeLow_ ? HIGH : LOW);  // off, before OUTPUT
   pinMode(static_cast<int>(pin_), OUTPUT);
   Drive(false);
 }
 
 void RelayService::Drive(bool on) {
   on_ = on;
-  if (pin_ != GPIO_NUM_NC) digitalWrite(static_cast<int>(pin_), on ? HIGH : LOW);
+  if (pin_ != GPIO_NUM_NC) digitalWrite(static_cast<int>(pin_), (on != activeLow_) ? HIGH : LOW);
 }
 
 void RelayService::Trigger(const NurseSettings &settings, uint32_t nowMs) {

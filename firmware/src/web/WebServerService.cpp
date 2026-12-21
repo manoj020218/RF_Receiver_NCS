@@ -51,6 +51,8 @@ bool WebServerService::Begin() {
   }
   server.on("/api/v1/config", HTTP_GET, [this]() { HandleConfig(); });
   server.on("/api/v1/config", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
+  server.on("/api/v1/cloud", HTTP_GET, [this]() { HandleCloudGet(); });
+  server.on("/api/v1/cloud", HTTP_PUT, [this]() { HandleCloudPut(); });
   server.on("/api/v1/provisioning/info", HTTP_GET,
             [this]() { HandleProvisioningInfo(); });
   server.on("/api/v1/remotes", HTTP_GET, [this]() { HandleRemotes(); });

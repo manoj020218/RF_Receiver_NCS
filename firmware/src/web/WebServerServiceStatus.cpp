@@ -461,6 +461,11 @@ void WebServerService::PublishTelemetryTopics(
   if (!mqttService_.IsConnected()) {
     return;
   }
+  // Cloud alerts broker (TLS 8883): send only status and call events, never the
+  // whole history / remote list every 30 s over the home internet line.
+  if (settings.mqttPort == 8883) {
+    return;
+  }
 
   {
     DynamicJsonDocument document(512);

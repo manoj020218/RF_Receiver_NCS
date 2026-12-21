@@ -103,3 +103,6 @@ app/src/main/res/xml/config.xml
 # Release signing (never commit)
 keystore.properties
 *.jks
+
+# Firebase app config (kept out of git, copy from D:/scdeploy)
+app/google-services.json

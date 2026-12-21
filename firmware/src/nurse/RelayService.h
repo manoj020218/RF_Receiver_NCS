@@ -7,11 +7,11 @@
 
 namespace nurse {
 
-/* Relay (NO / COM / NC) for a strobe or siren. Active-high drive; the board must
- * hold the pin low at power-up (pull-down) so the relay never clicks on boot. */
+/* Relay (NO / COM / NC) for a strobe or siren. Drive level per board
+ * (board::kRelayActiveLow); the off level is written before the pin becomes an output. */
 class RelayService {
  public:
-  void Begin(gpio_num_t pin);
+  void Begin(gpio_num_t pin, bool activeLow);
   /* A call event that should alert (new call, repeat, overdue). */
   void Trigger(const NurseSettings &settings, uint32_t nowMs);
   /* Called every loop with the number of open calls. */
@@ -27,6 +27,7 @@ class RelayService {
   void Drive(bool on);
 
   gpio_num_t pin_ = GPIO_NUM_NC;
+  bool activeLow_ = false;
   bool on_ = false;
   uint8_t edgesLeft_ = 0;      // pulse mode: remaining on/off edges
   uint32_t nextEdgeMs_ = 0;

@@ -8,6 +8,12 @@
   "disabled" when MQTT is switched off.
 - Reconnect back-off 10 s doubling to 60 s; reconnects at once when the broker login changes.
 - Call events carry `buttonType` (1 = SOS, 6 = toilet/bathroom, ...).
+- Relay on GPIO7 is now ACTIVE LOW (low-level-trigger relay modules): driven HIGH (off) before the
+  pin becomes an output. PCB: 10 k pull-up to 3.3 V on GPIO7 (not a pull-down).
+- Factory-reset button on GPIO1 to GND (internal pull-up): hold 10 s → everything erased, restart.
+  From 5 s both LEDs blink fast; let go to cancel. A button held at power-up is ignored until released.
+- `GET/PUT /api/v1/cloud`: cloud alerts broker login without touching Wi-Fi.
+- On the cloud broker (port 8883) the 30 s telemetry (history, remotes) is not published.
 
 ## 0.3.2 — 2026-12-21
 
