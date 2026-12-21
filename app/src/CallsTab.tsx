@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FiBell, FiBellOff, FiCheck, FiRepeat, FiUser, FiWifi, FiWifiOff } from "react-icons/fi";
+import { FiBell, FiBellOff, FiCheck, FiChevronRight, FiClock, FiInfo, FiMoon, FiRepeat, FiShield, FiUser, FiWifi, FiWifiOff } from "react-icons/fi";
 
 import { alarmMutedUntil, muteAlarm, unlockAlarmSound, unmuteAlarm } from "./alarm";
 import { sortCalls } from "./alerts";
@@ -36,6 +36,7 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
     void setDuty(hours).then(() => setOffUntil(offDutyUntil()));
   };
   const offDuty = offUntil !== 0;
+  const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   const tz = live.status?.time?.tzOffsetMinutes ?? 330;
   const visible = sortCalls(live.calls).filter((c) => myWards.length === 0 || !c.wardId || myWards.includes(c.wardId));
@@ -67,7 +68,7 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
 
   return (
     <>
-      <div className={`nc-hero ${visible.length ? "calling" : ""}`} onClick={unlockAlarmSound}>
+      <div className={`nc-hero ${visible.length && !offDuty ? "calling" : ""} ${offDuty ? "paused" : ""}`} onClick={unlockAlarmSound}>
         <div className="nc-hero-top">
           <button className="nc-link" onClick={onSwitch} type="button">
             {live.link === "online" ? <FiWifi size={13} /> : <FiWifiOff size={13} />}
@@ -87,35 +88,54 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
                 : `Calls waiting for a ${activeMode().staff}`}
         </div>
         {live.status?.relayOn ? <div className="nc-pill">Siren / strobe ON</div> : null}
+        {offDuty ? <div className="nc-pill"><FiBellOff size={11} /> Off duty · alarms paused on this phone</div> : null}
       </div>
 
-      <div className={`nc-duty ${offDuty ? "off" : "on"}`}>
-        <span>
+      <button
+        aria-checked={!offDuty}
+        className={`nc-duty ${offDuty ? "off" : "on"}`}
+        onClick={() => (offDuty ? goDuty(0) : setDutySheet(true))}
+        role="switch"
+        type="button"
+      >
+        <span className="nc-duty-icon">{offDuty ? <FiMoon size={20} /> : <FiShield size={20} />}</span>
+        <span className="nc-duty-text">
           <b>{offDuty ? "Off duty" : "On duty"}</b>
-          {offDuty
-            ? offUntil > 0
-              ? ` · no alarms on this phone till ${new Date(offUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-              : " · no alarms on this phone"
-            : " · this phone rings for calls"}
+          <small>
+            {offDuty
+              ? offUntil > 0
+                ? `Alarms paused till ${timeOf(offUntil)} · tap to resume`
+                : "Alarms paused · tap to resume"
+              : "This phone rings for every call"}
+          </small>
         </span>
-        <button className="sb-btn ghost" onClick={() => (offDuty ? goDuty(0) : setDutySheet(true))} type="button">
-          {offDuty ? "Go on duty" : "Go off duty"}
-        </button>
-      </div>
+        <span aria-hidden className={`sb-switch ${offDuty ? "" : "on"}`} />
+      </button>
       {dutySheet ? (
-        <Sheet onClose={() => setDutySheet(false)} title="Go off duty">
-          <div className="nc-hint" style={{ marginBottom: 10 }}>
-            This phone stops ringing and showing calls and “not reachable” alerts. The siren and other phones keep working.
-          </div>
-          <div className="sb-chiprow">
+        <Sheet onClose={() => setDutySheet(false)} subtitle="Pause alarms on this phone" title="Going off duty?">
+          <div className="nc-duty-list">
             {[1, 4, 8, 12].map((h) => (
-              <button className="sb-pickchip" key={h} onClick={() => goDuty(h)} type="button">
-                For {h} h
+              <button className="nc-duty-opt" key={h} onClick={() => goDuty(h)} type="button">
+                <FiClock size={18} />
+                <span>
+                  <b>{h === 1 ? "1 hour" : `${h} hours`}</b>
+                  <small>Back on duty at {timeOf(Date.now() + h * 3600000)}</small>
+                </span>
+                <FiChevronRight size={18} />
               </button>
             ))}
-            <button className="sb-pickchip" onClick={() => goDuty(-1)} type="button">
-              Until I switch back
+            <button className="nc-duty-opt" onClick={() => goDuty(-1)} type="button">
+              <FiMoon size={18} />
+              <span>
+                <b>Until I turn it back on</b>
+                <small>For days off or leave</small>
+              </span>
+              <FiChevronRight size={18} />
             </button>
+          </div>
+          <div className="nc-duty-note">
+            <FiInfo size={15} />
+            <span>The siren and other staff phones keep working. Only this phone stays quiet.</span>
           </div>
         </Sheet>
       ) : null}

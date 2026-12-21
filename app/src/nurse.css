@@ -82,7 +82,27 @@
 .sc-steps{margin-top:10px; padding:10px 12px; border-radius:var(--radius-control); background:var(--warning-tint); font-size:12.5px; line-height:1.45;}
 .sc-steps ol{margin:6px 0 8px; padding-left:18px;}
 
-.nc-duty{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:10px 0 0; padding:10px 12px; border-radius:12px; font-size:13px; border:1px solid var(--line2);}
-.nc-duty.on{background:#e9f8ef; border-color:#bfe8cf;}
-.nc-duty.off{background:#fff4e5; border-color:#f3d19c;}
-.nc-duty .sb-btn{flex:none; padding:7px 12px; font-size:12px;}
+/* On / off duty (arm / disarm this phone) */
+.nc-hero.paused{background:linear-gradient(135deg,#4a5568,#6b7688);}
+.nc-duty{display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:12px 14px; border-radius:var(--radius); border:1px solid var(--line); background:var(--card); box-shadow:var(--shadow-card); font:inherit; color:var(--text); text-align:left; cursor:pointer; transition:background .25s,border-color .25s;}
+.nc-duty:active{transform:scale(.99);}
+.nc-duty-icon{flex:none; width:42px; height:42px; border-radius:50%; display:grid; place-items:center; transition:.25s;}
+.nc-duty.on .nc-duty-icon{background:var(--success-tint); color:var(--success);}
+.nc-duty.off{background:#fff8ec; border-color:rgba(245,166,35,.35);}
+.nc-duty.off .nc-duty-icon{background:var(--warning-tint); color:#c27c0e;}
+.nc-duty-text{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.nc-duty-text b{font-size:15px;}
+.nc-duty-text small{font-size:12px; color:var(--muted); font-weight:500;}
+.nc-duty.off .nc-duty-text small{color:#a0650a;}
+.nc-duty .sb-switch{pointer-events:none;}
+.nc-duty-list{display:flex; flex-direction:column; gap:8px; margin:4px 0 12px;}
+.nc-duty-opt{display:flex; align-items:center; gap:12px; width:100%; padding:13px 14px; border-radius:var(--radius-control); border:1px solid var(--line-strong); background:var(--card); font:inherit; color:var(--text); text-align:left; cursor:pointer;}
+.nc-duty-opt:active{background:var(--bg);}
+.nc-duty-opt > svg:first-child{color:var(--muted); flex:none;}
+.nc-duty-opt > svg:last-child{color:var(--faint); flex:none;}
+.nc-duty-opt span{flex:1; display:flex; flex-direction:column; gap:2px;}
+.nc-duty-opt b{font-size:14.5px;}
+.nc-duty-opt small{font-size:12px; color:var(--muted);}
+.nc-duty-note{display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:var(--radius-control); background:var(--info-tint); color:#1f5fb8; font-size:12.5px; line-height:1.4;}
+.nc-duty-note svg{flex:none; margin-top:1px;}
+.nc-pill svg{vertical-align:-1px; margin-right:3px;}
