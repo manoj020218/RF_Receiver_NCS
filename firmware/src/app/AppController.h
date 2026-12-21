@@ -103,6 +103,10 @@ class AppController {
   // shorted button at power-up never erases anything).
   bool resetArmed_ = false;
   uint32_t resetPressedMs_ = 0;
+  // Reset button feedback on the LEDs: 0 none, 1 slow blink (keep holding), 2 very fast (done, let go).
+  uint8_t resetLedMode_ = 0;
+  uint32_t resetAcceptedMs_ = 0;
+  void DriveResetLeds(uint32_t nowMs);
   bool onlineEventPending_ = true;
 };
 

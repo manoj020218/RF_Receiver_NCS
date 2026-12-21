@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5 — 2026-12-21
+
+Factory-reset button feedback: hold 3 s -> both LEDs blink slowly (keep holding, let go to
+cancel); at 10 s -> very fast blink (done, let go); everything is erased when the button is
+released (or 5 s later if still held), then the receiver restarts.
+
 ## 0.4.4 — 2026-12-21
 
 - Test relay: always 3 s on, in every relay mode (a 200 ms pulse was too short to check wiring).

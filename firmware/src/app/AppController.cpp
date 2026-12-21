@@ -189,8 +189,8 @@ void AppController::InitializeExternalSignalLed() {
 }
 
 void AppController::UpdateStatusLed(uint32_t nowMs) {
-  if (!statusLedInitialized_) {
-    return;
+  if (!statusLedInitialized_ || resetLedMode_ != 0) {
+    return;   // the reset button drives the LEDs while it is held
   }
 
   const bool pulseActive =
@@ -210,7 +210,7 @@ void AppController::UpdateStatusLed(uint32_t nowMs) {
 }
 
 void AppController::UpdateExternalSignalLed(uint32_t nowMs) {
-  if (!externalSignalLedInitialized_) {
+  if (!externalSignalLedInitialized_ || resetLedMode_ != 0) {
     return;
   }
 
