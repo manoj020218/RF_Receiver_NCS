@@ -47,8 +47,21 @@ function tone(ac: AudioContext, freq: number, start: number, length: number, vol
 }
 
 /** "alarm": 3 s high-low; "reminder": two short beeps. */
+let lastFullAt = 0;
+let lastAnyAt = 0;
+
 export function playAlarm(level: "alarm" | "reminder"): void {
   if (Date.now() < mutedUntil) return;
+  // Same calm rules as the background alarm: full sound at most once a minute, then a short
+  // chime at most every 20 s; repeats chime at most every 2 min.
+  const now = Date.now();
+  const isNew = level === "alarm";
+  if (isNew && now - lastFullAt >= 60_000) level = "alarm";
+  else if (isNew && now - lastAnyAt >= 20_000) level = "reminder";
+  else if (!isNew && now - lastAnyAt >= 120_000) level = "reminder";
+  else return; // shown on screen, no sound
+  lastAnyAt = now;
+  if (level === "alarm") lastFullAt = now;
   const ac = ctx();
   if (ac) {
     const t = ac.currentTime + 0.05;

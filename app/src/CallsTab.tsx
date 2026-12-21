@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { FiBell, FiBellOff, FiCheck, FiChevronRight, FiClock, FiInfo, FiMoon, FiRepeat, FiShield, FiUser, FiWifi, FiWifiOff } from "react-icons/fi";
+import { FiBell, FiBellOff, FiCheck, FiCloud, FiChevronRight, FiClock, FiInfo, FiMoon, FiRepeat, FiShield, FiUser, FiWifi, FiWifiOff } from "react-icons/fi";
 
 import { alarmMutedUntil, muteAlarm, unlockAlarmSound, unmuteAlarm } from "./alarm";
 import { sortCalls } from "./alerts";
+import { cloud, cloudErrorText, cloudHomes, type CloudStatus } from "./cloud";
 import { offDutyUntil, refreshWatch, setDuty } from "./backgroundAlerts";
 import { buttonTypeLabel, type Call } from "./api";
 import { ago, bedLabel, clockTime } from "./format";
@@ -38,9 +39,50 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
   const offDuty = offUntil !== 0;
   const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+  // Away from the receiver's Wi-Fi: show the open calls the cloud bridge knows (home care / cloud
+  // alerts linked), with Attend over the internet. The alarm itself already comes as a push.
+  const home = cloudHomes().find((h) => h.deviceId === receiver.deviceId);
+  const viaCloud = live.link === "offline" && !!home;
+  const [cloudStatus, setCloudStatus] = useState<CloudStatus | null>(null);
+  const [cloudBusy, setCloudBusy] = useState("");
+  const [cloudError, setCloudError] = useState("");
+  useEffect(() => {
+    if (!viaCloud || !home) {
+      setCloudStatus(null);
+      return;
+    }
+    let stop = false;
+    const load = () =>
+      void cloud
+        .status(home)
+        .then((st) => !stop && (setCloudStatus(st), setCloudError("")))
+        .catch((e) => !stop && setCloudError(cloudErrorText(e)));
+    load();
+    const t = window.setInterval(load, 4000);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viaCloud, home?.deviceId]);
+  const cloudCalls = viaCloud ? cloudStatus?.openCalls ?? [] : [];
+  async function attendCloud(callId: string) {
+    if (!home) return;
+    setCloudBusy(callId);
+    try {
+      await cloud.attend(home, callId);
+      setCloudStatus(await cloud.status(home));
+    } catch (e) {
+      setCloudError(cloudErrorText(e));
+    } finally {
+      setCloudBusy("");
+    }
+  }
+
   const tz = live.status?.time?.tzOffsetMinutes ?? 330;
   const visible = sortCalls(live.calls).filter((c) => myWards.length === 0 || !c.wardId || myWards.includes(c.wardId));
   const hiddenCount = live.calls.length - visible.length;
+  const shownCount = viaCloud ? cloudCalls.length : visible.length;
   const nowEpoch = live.status?.time?.epoch ?? 0;
 
   function toggleWard(ward: string) {
@@ -68,18 +110,26 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
 
   return (
     <>
-      <div className={`nc-hero ${visible.length && !offDuty ? "calling" : ""} ${offDuty ? "paused" : ""}`} onClick={unlockAlarmSound}>
+      <div className={`nc-hero ${shownCount && !offDuty ? "calling" : ""} ${offDuty ? "paused" : ""}`} onClick={unlockAlarmSound}>
         <div className="nc-hero-top">
           <button className="nc-link" onClick={onSwitch} type="button">
-            {live.link === "online" ? <FiWifi size={13} /> : <FiWifiOff size={13} />}
+            {live.link === "online" ? <FiWifi size={13} /> : viaCloud ? <FiCloud size={13} /> : <FiWifiOff size={13} />}
             {receiver.name}
             <span className={`nc-dot ${live.link}`} />
           </button>
           <span className="nc-clock">{nowEpoch ? clockTime(nowEpoch, tz) : ""}</span>
         </div>
-        <div className="nc-hero-count">{visible.length}</div>
+        <div className="nc-hero-count">{shownCount}</div>
         <div className="nc-hero-label">
-          {live.link === "offline"
+          {viaCloud
+            ? cloudStatus && !cloudStatus.online
+              ? "Receiver offline (no power or internet at the receiver)"
+              : shownCount === 0
+                ? "Away from the receiver · watching over the internet"
+                : shownCount === 1
+                  ? `Call waiting · over the internet`
+                  : `Calls waiting · over the internet`
+            : live.link === "offline"
             ? "Receiver not reachable — check Wi-Fi"
             : visible.length === 0
               ? "No open calls"
@@ -168,7 +218,38 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
         </>
       ) : null}
 
-      {visible.length === 0 ? (
+      {viaCloud ? (
+        <>
+          {cloudCalls.length === 0 ? (
+            <div className="sb-empty">
+              {cloudStatus ? "All quiet. Calls reach this phone over the internet while you are away." : "Checking over the internet…"}
+            </div>
+          ) : (
+            <div className="nc-calls">
+              {cloudCalls.map((c) => (
+                <div className="nc-call" key={c.callId}>
+                  <div className="nc-call-bed">{c.where || "?"}</div>
+                  <div className="nc-cloud-body">
+                    <b>{c.what}</b>
+                    <small>
+                      {[c.at ? `${ago(Date.now() - c.at * 1000)} ago` : "", c.repeat > 1 ? `pressed ${c.repeat}×` : ""].filter(Boolean).join(" · ")}
+                    </small>
+                  </div>
+                  <button
+                    className="sb-btn primary nc-cloud-attend"
+                    disabled={cloudBusy !== "" || cloudStatus?.online === false}
+                    onClick={() => void attendCloud(c.callId)}
+                    type="button"
+                  >
+                    <FiCheck size={14} /> {cloudBusy === c.callId ? "…" : "Attend"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {cloudError ? <div className="nc-error">{cloudError}</div> : null}
+        </>
+      ) : visible.length === 0 ? (
         <div className="sb-empty">
           {live.link === "online" ? `All quiet. A call appears here the moment a ${activeMode().caller} presses the button.` : "Waiting for the receiver…"}
           {hiddenCount ? <div style={{ marginTop: 8 }}>{hiddenCount} call(s) in other {activeMode().areas.toLowerCase()}.</div> : null}

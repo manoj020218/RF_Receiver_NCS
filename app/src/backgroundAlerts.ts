@@ -16,7 +16,7 @@ type NurseAlertPlugin = {
   stop(): Promise<State>;
   status(): Promise<State>;
   mute(options: { minutes: number }): Promise<void>;
-  setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number }): Promise<OfflineAlert>;
+  setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number; alarmSound?: AlarmSound }): Promise<OfflineAlert>;
   getOfflineAlert(): Promise<OfflineAlert>;
   setDuty(options: { offHours: number }): Promise<OfflineAlert>;
   openBatterySettings(): Promise<void>;
@@ -25,7 +25,8 @@ type NurseAlertPlugin = {
 
 /** "Receiver not reachable" alert: sound (at most once per 12 h), silent notice, or none. */
 export type OfflineAlertMode = "sound" | "silent" | "off";
-export type OfflineAlert = { mode: OfflineAlertMode; snoozedUntil: number; offDutyUntil?: number };
+export type AlarmSound = "alarm" | "gentle";
+export type OfflineAlert = { mode: OfflineAlertMode; snoozedUntil: number; offDutyUntil?: number; alarmSound?: AlarmSound };
 
 /**
  * On / off duty (like arming / disarming an alarm system). Off duty: this phone does not ring
@@ -61,7 +62,7 @@ export async function getOfflineAlert(): Promise<OfflineAlert> {
   return NurseAlert.getOfflineAlert().catch(() => ({ mode: "sound" as const, snoozedUntil: 0 }));
 }
 
-export async function setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number }): Promise<OfflineAlert | null> {
+export async function setOfflineAlert(options: { mode?: OfflineAlertMode; snoozeHours?: number; alarmSound?: AlarmSound }): Promise<OfflineAlert | null> {
   if (!backgroundSupported()) return null;
   return NurseAlert.setOfflineAlert(options).catch(() => null);
 }

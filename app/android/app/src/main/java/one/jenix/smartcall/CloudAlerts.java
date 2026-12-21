@@ -44,7 +44,7 @@ final class CloudAlerts {
     static final String ACTION_ATTEND = "one.jenix.smartcall.CLOUD_ATTEND";
     static final String ACTION_SILENCE = "one.jenix.smartcall.CLOUD_SILENCE";
     static final String ACTION_SNOOZE_OFFLINE = "one.jenix.smartcall.CLOUD_SNOOZE_OFFLINE";
-    static final long ALARM_MS = 20000;
+    static final long ALARM_MS = 8000;
     static final long SHORT_MS = 2500;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -104,7 +104,7 @@ final class CloudAlerts {
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build());
-                player.setDataSource(c, Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.nurse_alarm));
+                player.setDataSource(c, Uri.parse("android.resource://" + c.getPackageName() + "/" + AlertPolicy.soundRes(c)));
                 player.setLooping(true);
                 player.prepare();
                 player.start();

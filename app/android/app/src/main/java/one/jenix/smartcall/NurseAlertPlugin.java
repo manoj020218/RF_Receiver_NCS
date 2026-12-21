@@ -80,6 +80,8 @@ public class NurseAlertPlugin extends Plugin {
         android.content.SharedPreferences.Editor e = NurseAlertService.prefs(getContext()).edit();
         String mode = call.getString("mode");
         if (mode != null) e.putString("offlineAlert", mode);
+        String sound = call.getString("alarmSound");
+        if ("alarm".equals(sound) || "gentle".equals(sound)) e.putString("alarmSound", sound);
         Integer hours = call.getInt("snoozeHours");
         if (hours != null) e.putLong("offlineSnoozeUntil", hours <= 0 ? 0 : System.currentTimeMillis() + hours * 3600000L);
         e.apply();
@@ -112,6 +114,7 @@ public class NurseAlertPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("mode", NurseAlertService.prefs(getContext()).getString("offlineAlert", "sound"));
         out.put("snoozedUntil", NurseAlertService.prefs(getContext()).getLong("offlineSnoozeUntil", 0));
+        out.put("alarmSound", NurseAlertService.prefs(getContext()).getString("alarmSound", "alarm"));
         out.put("offDutyUntil", NurseAlertService.prefs(getContext()).getLong("offDutyUntil", 0));
         return out;
     }

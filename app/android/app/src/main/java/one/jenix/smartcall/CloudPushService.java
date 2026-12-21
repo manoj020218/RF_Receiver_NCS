@@ -36,9 +36,12 @@ public class CloudPushService extends FirebaseMessagingService {
                     && deviceId.equals(NurseAlertService.prefs(this).getString("deviceId", ""))
                     && System.currentTimeMillis() - NurseAlertService.localOkAt < LOCAL_FRESH_MS;
                 if (localWatching || !NurseAlertService.onDuty(this)) return;
-                boolean reminder = "call_repeated".equals(d.get("event"));
+                // Only a new call may sound the full alarm; repeats, reminders and "still waiting" chime.
+                String ev = d.get("event");
+                boolean reminder = ev != null && !"call_activated".equals(ev);
                 CloudAlerts.postCall(this, deviceId, callId, title, body, false);
-                CloudAlerts.ring(this, reminder ? CloudAlerts.SHORT_MS * 2 : CloudAlerts.ALARM_MS);
+                long ms = AlertPolicy.decide(this, !reminder, CloudAlerts.ALARM_MS, CloudAlerts.SHORT_MS);
+                if (ms > 0) CloudAlerts.ring(this, ms);
                 break;
             }
             case "cleared": {

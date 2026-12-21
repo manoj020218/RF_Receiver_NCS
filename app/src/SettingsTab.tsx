@@ -72,7 +72,7 @@ export function SettingsTab({
   useEffect(() => {
     void getOfflineAlert().then(setOffline);
   }, []);
-  const updateOffline = (o: { mode?: OfflineAlertMode; snoozeHours?: number }) => {
+  const updateOffline = (o: { mode?: OfflineAlertMode; snoozeHours?: number; alarmSound?: "alarm" | "gentle" }) => {
     void setOfflineAlert(o).then((r) => r && setOffline(r));
   };
   const offlineSnoozed = offline.snoozedUntil > Date.now();
@@ -221,6 +221,21 @@ export function SettingsTab({
                 </button>
               </div>
             ) : null}
+            <div style={{ marginTop: 14, marginBottom: 6, fontWeight: 700, fontSize: 13 }}>Call sound</div>
+            <div className="sb-chiprow">
+              {([
+                ["alarm", "Alarm"],
+                ["gentle", "Gentle chime"],
+              ] as const).map(([m, label]) => (
+                <button className={`sb-pickchip ${(offline.alarmSound ?? "alarm") === m ? "on" : ""}`} key={m} onClick={() => updateOffline({ alarmSound: m })} type="button">
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="nc-hint">
+              Busy shift? The full sound plays at most once a minute. More calls in that minute give a short chime;
+              repeat presses and reminders chime at most every 2 minutes. Every call still shows on screen.
+            </div>
             <div style={{ marginTop: 14, marginBottom: 6, fontWeight: 700, fontSize: 13 }}>When the receiver is not reachable</div>
             <div className="sb-chiprow">
               {([

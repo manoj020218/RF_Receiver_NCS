@@ -106,3 +106,9 @@
 .nc-duty-note{display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:var(--radius-control); background:var(--info-tint); color:#1f5fb8; font-size:12.5px; line-height:1.4;}
 .nc-duty-note svg{flex:none; margin-top:1px;}
 .nc-pill svg{vertical-align:-1px; margin-right:3px;}
+
+/* Calls seen over the internet (away from the receiver) */
+.nc-cloud-body{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.nc-cloud-body b{font-size:15px;}
+.nc-cloud-body small{font-size:12px; color:var(--muted);}
+.nc-cloud-attend{width:auto; height:40px; padding:0 14px; flex:none;}

@@ -323,8 +323,10 @@ public class NurseAlertService extends Service {
         known = next;
         saveSnapshot(next);
 
-        if (alarm) ring(ALARM_MS);
-        else if (reminder) ring(REMINDER_MS);
+        if (alarm || reminder) {
+            long ms = AlertPolicy.decide(this, alarm, ALARM_MS, REMINDER_MS);
+            if (ms > 0) ring(ms);
+        }
 
         String name = prefs(this).getString("receiverName", "Receiver");
         if (!duty) updateWatch("Off duty · no alarms on this phone");
@@ -446,7 +448,7 @@ public class NurseAlertService extends Service {
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build());
-                player.setDataSource(this, Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.nurse_alarm));
+                player.setDataSource(this, Uri.parse("android.resource://" + getPackageName() + "/" + AlertPolicy.soundRes(this)));
                 player.setLooping(true);
                 player.prepare();
                 player.start();
