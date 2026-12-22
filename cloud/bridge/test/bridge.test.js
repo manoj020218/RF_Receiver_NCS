@@ -56,11 +56,46 @@ test("link gives the receiver its own broker login and becomes active when it co
 test("a linked receiver cannot be taken over without its key", async () => {
   const s = setup();
   const r = await linked(s);
-  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }), { code: "not_linked" });
-  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }, "guess"), { code: "not_linked" });
+  // online with its owner: nobody else can link it (see the takeover test for a reset one)
+  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }), { code: "linked_elsewhere" });
+  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }, "guess"), { code: "linked_elsewhere" });
   const again = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(1) }, r.deviceKey);
   assert.equal(again.deviceKey, r.deviceKey);
   assert.notEqual(again.mqtt.password, r.mqtt.password);
+});
+
+test("a reset receiver passed on: the new owner takes over, old phones are dropped", async () => {
+  const s = setup();
+  const old = await linked(s);
+  // While the receiver is online with its owner nobody else can link it.
+  await assert.rejects(s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) }), { code: "linked_elsewhere" });
+  // Factory reset: the receiver drops off (last will).
+  msg(s.bridge, "status", "offline");
+  const fresh = await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", receiverName: "Shop", ...phone(9) });
+  assert.equal(fresh.state, "pending");
+  assert.notEqual(fresh.deviceKey, old.deviceKey);
+  // Until the receiver connects with the new login, the old owner keeps everything.
+  assert.equal((await s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, old.deviceKey)).state, "linked");
+  assert.equal((await s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, fresh.deviceKey)).state, "pending");
+  msg(s.bridge, "status", "online");
+  const d = s.store.devices["JNX-RFNC-04C8"];
+  assert.deepEqual(d.phones.map((p) => p.id), ["p9"]);
+  assert.equal(d.name, "Shop");
+  assert.throws(() => s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, old.deviceKey), { code: "not_linked" });
+  assert.equal(s.bridge.api.status({ deviceId: "JNX-RFNC-04C8" }, fresh.deviceKey).state, "linked");
+  // A call now rings only the new owner's phone.
+  msg(s.bridge, "event", { deviceId: "JNX-RFNC-04C8", eventType: "call_activated", payload: { callId: "c1", buttonType: 1 } });
+  assert.deepEqual(s.pushes.at(-1).tokens, ["tok9"]);
+});
+
+test("the owner re-linking with its key cancels a pending takeover", async () => {
+  const s = setup();
+  const old = await linked(s);
+  msg(s.bridge, "status", "offline");
+  await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(9) });
+  await s.bridge.api.link({ deviceId: "JNX-RFNC-04C8", ...phone(1) }, old.deviceKey);
+  msg(s.bridge, "status", "online");
+  assert.deepEqual(s.store.devices["JNX-RFNC-04C8"].phones.map((p) => p.id), ["p1"]);
 });
 
 test("an unconfirmed link expires and can be replaced", async () => {

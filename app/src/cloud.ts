@@ -126,8 +126,10 @@ async function call<T>(path: string, body: Record<string, unknown>, key?: string
 export function cloudErrorText(error: unknown): string {
   if (!(error instanceof CloudError)) return error instanceof Error ? error.message : String(error);
   switch (error.code) {
+    case "linked_elsewhere":
+      return "This receiver is online and linked to other phones. Ask them for an invite code (Settings → Alerts away from home → Add another phone). Bought it second-hand? Hold its reset button for 10 s, then set it up again.";
     case "not_linked":
-      return "This receiver is already linked by another phone. Ask that phone for an invite code (Settings → Alerts away from home → Add another phone).";
+      return "This phone no longer gets alerts from this receiver: it was reset and set up by someone else, or this phone was removed. Remove it from this phone.";
     case "bad_code":
       return "That code is wrong or has expired. Codes work once, for 15 minutes.";
     case "too_many_attempts":

@@ -59,12 +59,16 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
     return id;
   }
 
+  function keyMatches(hash, key) {
+    if (!hash || !key || typeof key !== "string") return false;
+    const a = Buffer.from(hash, "hex");
+    const b = Buffer.from(sha256(key), "hex");
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
   function authorize(id, key) {
     const d = device(requireDeviceId(id));
-    if (!d || !key || typeof key !== "string") throw new HttpError(403, "not_linked");
-    const a = Buffer.from(d.keyHash, "hex");
-    const b = Buffer.from(sha256(key), "hex");
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new HttpError(403, "not_linked");
+    if (!d || !keyMatches(d.keyHash, key)) throw new HttpError(403, "not_linked");
     return d;
   }
 
@@ -117,10 +121,22 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
     const id = requireDeviceId(body.deviceId);
     const phone = phoneFrom(body);
     let d = device(id);
-    if (d && d.state === "linked") {
-      // A linked phone may re-issue the receiver's login (after a receiver factory reset).
-      authorize(id, key);
+    if (d && d.state === "linked" && !keyMatches(d.keyHash, key)) {
+      // A receiver that was factory reset and passed on (sold, given to another family):
+      // a new phone may link it while it is offline (a reset receiver has no broker login).
+      // Nothing changes for the old phones until the receiver itself connects with the new
+      // login - only someone holding the receiver can do that - then they are dropped.
+      if (d.status === "online") throw new HttpError(409, "linked_elsewhere");
+      const deviceKey = randomKey();
+      const password = randomKey(18);
+      await mosquitto.setUser(id, password);
+      d.takeover = { keyHash: sha256(deviceKey), name: clip(body.receiverName, 40) || d.name || "", phones: [], at: now() };
+      upsertPhone(d.takeover, phone);
+      store.save();
+      log(`takeover pending: ${id}`);
+      return { deviceId: id, deviceKey, state: "pending", mqtt: brokerLogin(id, password) };
     }
+    if (d && d.takeover) delete d.takeover;   // the owner re-linked with its own key
     const deviceKey = d && d.state === "linked" ? key : randomKey();
     const password = randomKey(18);
     await mosquitto.setUser(id, password);
@@ -185,6 +201,15 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
   }
 
   function status(body, key) {
+    const t = device(requireDeviceId(body.deviceId));
+    if (t && t.takeover && keyMatches(t.takeover.keyHash, key)) {
+      // New owner, waiting for the receiver to connect with its new login.
+      return {
+        deviceId: t.deviceId, receiverName: t.takeover.name, state: "pending", online: false,
+        statusAt: null, phones: t.takeover.phones.map((p) => ({ id: p.id, name: p.name })),
+        openCalls: [], pushEnabled: push.enabled,
+      };
+    }
     const d = authorize(body.deviceId, key);
     return {
       deviceId: d.deviceId,
@@ -243,6 +268,22 @@ function createBridge({ store, push, mosquitto, publish, log, broker, now = () =
   }
 
   function confirm(d) {
+    if (d.takeover) {
+      // The receiver connected with the login of the new owner: it is theirs now.
+      const t = d.takeover;
+      delete d.takeover;
+      d.keyHash = t.keyHash;
+      d.name = t.name;
+      d.phones = t.phones;
+      d.offlineAlerted = false;
+      openCalls.delete(d.deviceId);
+      d.state = "linked";
+      delete d.pendingAt;
+      store.save();
+      log(`takeover confirmed: ${d.deviceId}`);
+      sendToPhones(d, { kind: "linked", title: "Cloud alerts on", body: d.name || d.deviceId }, 300);
+      return;
+    }
     if (d.state === "linked") return;
     d.state = "linked";
     delete d.pendingAt;
