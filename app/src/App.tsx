@@ -7,7 +7,6 @@ import { useBackHandler } from "./backButton";
 import { cloudHomes, type CloudHome } from "./cloud";
 import { CloudHomeScreen } from "./CloudHomeScreen";
 import { ReceiverScreen } from "./ReceiverScreen";
-import { UpdateBanner } from "./UpdateBanner";
 import { forgetReceiver, getLastReceiver, listReceivers, saveReceiver, setLastReceiver, type SavedReceiver } from "./saved";
 
 type View =
@@ -30,15 +29,6 @@ function initialView(list: SavedReceiver[]): View {
 }
 
 export function App() {
-  return (
-    <>
-      <Views />
-      <UpdateBanner />
-    </>
-  );
-}
-
-function Views() {
   const [receivers, setReceivers] = useState<SavedReceiver[]>(() => listReceivers());
   const [view, setView] = useState<View>(() => initialView(listReceivers()));
   const [, setTick] = useState(0); // re-read the followed homes after join / leave

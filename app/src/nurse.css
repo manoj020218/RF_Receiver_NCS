@@ -115,12 +115,3 @@
 
 .nc-found{width:100%; background:none; border:none; font:inherit; color:inherit; text-align:left; cursor:pointer;}
 .nc-found:active{background:var(--bg);}
-
-.nc-update{position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:50;
-  display:flex; align-items:center; gap:10px; padding:12px 12px 12px 16px; border-radius:16px;
-  background:#16233f; color:#fff; box-shadow:0 12px 30px -10px #0008;}
-.nc-update .body{flex:1; min-width:0;}
-.nc-update .t{font-weight:600; font-size:15px;}
-.nc-update .s{font-size:13px; opacity:.8; margin-top:2px;}
-.nc-update .sb-btn{width:auto; margin:0; white-space:nowrap;}
-.nc-update-x{background:none; border:none; color:#fff; opacity:.7; padding:6px; cursor:pointer;}
