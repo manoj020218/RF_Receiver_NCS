@@ -8,5 +8,3 @@ releases/**/*.apk
 releases/**/*.aab
 app/public/firmware/
 
-# APK served by the site, not kept in git
-site/app/*.apk
