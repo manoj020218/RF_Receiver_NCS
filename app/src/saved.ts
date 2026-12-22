@@ -9,6 +9,8 @@ export type SavedReceiver = {
   host: string;
   /** Hospital Wi-Fi IP the receiver reported, tried when `host` stops answering. */
   lanIp?: string;
+  /** Receiver access PIN as its key (sha256 of "deviceId:PIN"), when the receiver has a PIN. */
+  accessKey?: string;
 };
 
 const RECEIVERS = "nursecall:receivers";
@@ -44,7 +46,10 @@ export function listReceivers(): SavedReceiver[] {
 }
 
 export function saveReceiver(receiver: SavedReceiver): SavedReceiver[] {
-  const next = [...listReceivers().filter((r) => r.deviceId !== receiver.deviceId), receiver];
+  const old = listReceivers().find((r) => r.deviceId === receiver.deviceId);
+  // Keep the stored PIN key unless the caller sets (or clears) it explicitly.
+  const merged = "accessKey" in receiver ? receiver : { ...receiver, accessKey: old?.accessKey };
+  const next = [...listReceivers().filter((r) => r.deviceId !== receiver.deviceId), merged];
   write(RECEIVERS, JSON.stringify(next));
   return next;
 }

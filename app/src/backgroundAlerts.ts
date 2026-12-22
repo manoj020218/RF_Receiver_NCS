@@ -12,7 +12,7 @@ import { getMyWards, getNurseName, type SavedReceiver } from "./saved";
 type State = { running: boolean; enabled: boolean; batteryRestricted: boolean; manufacturer?: string };
 
 type NurseAlertPlugin = {
-  start(options: { deviceId: string; hosts: string[]; wards: string[]; receiverName: string; nurseName: string; place: string; labels: string }): Promise<State>;
+  start(options: { deviceId: string; hosts: string[]; wards: string[]; receiverName: string; nurseName: string; place: string; labels: string; accessKey?: string }): Promise<State>;
   stop(): Promise<State>;
   status(): Promise<State>;
   mute(options: { minutes: number }): Promise<void>;
@@ -107,7 +107,8 @@ export async function watchReceiver(receiver: SavedReceiver, host: string): Prom
       receiverName: receiver.name,
       nurseName: getNurseName(),
       place: activeMode().place,
-      labels: buttonNamesJson()
+      labels: buttonNamesJson(),
+      accessKey: receiver.accessKey ?? ""
     });
     active = state.running || state.enabled;
   } catch {

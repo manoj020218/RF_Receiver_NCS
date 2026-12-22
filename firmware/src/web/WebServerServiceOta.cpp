@@ -1,5 +1,7 @@
 #include "web/WebServerService.h"
 
+#include "web/AccessKey.h"
+
 #include <Arduino.h>
 #include <WebServer.h>
 
@@ -43,7 +45,16 @@ void WebServerService::HandleOtaCloud() {
   Server().send(400, "application/json", payload);
 }
 
+namespace {
+bool gUploadRefused = false;   // firmware upload without the access key
+}  // namespace
+
 void WebServerService::HandleUpdateDone() {
+  if (gUploadRefused) {
+    gUploadRefused = false;
+    Server().send(401, "application/json", "{\"status\":\"pin_required\"}");
+    return;
+  }
   char error[128] = {};
   if (otaManager_.FinalizeLocal(error, sizeof(error))) {
     Server().send(200, "text/plain", "OK: Firmware update verified. Rebooting.");
@@ -56,9 +67,13 @@ void WebServerService::HandleUpdateUpload() {
   HTTPUpload &upload = Server().upload();
   char error[128] = {};
   if (upload.status == UPLOAD_FILE_START) {
+    gUploadRefused = !accesspin::Matches(Server().header("X-Access-Key"));
+    if (gUploadRefused) return;
     if (!otaManager_.BeginLocal(upload.totalSize, error, sizeof(error))) {
       otaManager_.AbortLocal(error);
     }
+  } else if (gUploadRefused) {
+    return;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     otaManager_.WriteLocal(upload.buf, upload.currentSize, error, sizeof(error));
   } else if (upload.status == UPLOAD_FILE_ABORTED) {

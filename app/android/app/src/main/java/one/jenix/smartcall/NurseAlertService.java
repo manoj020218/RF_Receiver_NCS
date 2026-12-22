@@ -409,6 +409,8 @@ public class NurseAlertService extends Service {
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
             c.setRequestMethod(method);
+            String accessKey = prefs(this).getString("accessKey", "");
+            if (!accessKey.isEmpty()) c.setRequestProperty("X-Access-Key", accessKey);
             c.setUseCaches(false);
             if (body != null) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

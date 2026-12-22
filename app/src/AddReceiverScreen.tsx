@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { FiArrowLeft, FiBluetooth, FiCheckCircle, FiKey, FiRadio, FiWifi } from "react-icons/fi";
+import { FiArrowLeft, FiBluetooth, FiCheckCircle, FiKey, FiLock, FiRadio, FiSearch, FiWifi } from "react-icons/fi";
 
 import { BleSetupSheet, bleSupported } from "./BleSetup";
+import { Sheet } from "./Sheet";
 
 import { prepareNotifications, unlockAlarmSound } from "./alarm";
-import { HOTSPOT_HOST, receiverApi } from "./api";
+import { ApiError, HOTSPOT_HOST, receiverApi, setPendingKey, type Device } from "./api";
+import { findReceivers, type Found } from "./discover";
+import { accessKeyFromPin } from "./sha256";
 import { cloudErrorText, cloudSupported, joinWithCode, type CloudHome } from "./cloud";
 import type { SavedReceiver } from "./saved";
 
@@ -25,21 +28,65 @@ export function AddReceiverScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [bleOpen, setBleOpen] = useState(false);
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [searching, setSearching] = useState(0); // 0 = idle, else progress 0..1 (+ tiny so it is truthy)
+  const [pinFor, setPinFor] = useState<{ host: string; device: Device } | null>(null);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState("");
 
-  async function connect(host: string) {
+  const nameOf = (device: Device) => `SmartCall ${device.deviceId.slice(-4)}`;
+
+  async function finish(host: string, device: Device, accessKey?: string) {
+    const status = await receiverApi(host).status().catch(() => null);
+    onAdded({ deviceId: device.deviceId, name: nameOf(device), host, lanIp: status?.stationIp, accessKey });
+  }
+
+  async function search() {
+    unlockAlarmSound();
+    prepareNotifications();
+    setError("");
+    setFound(null);
+    setSearching(0.001);
+    try {
+      const list = await findReceivers((f) => setSearching(Math.max(0.001, f)));
+      setFound(list);
+      if (!list.length) setError("No receiver found on this Wi-Fi. Is the phone on the same Wi-Fi as the receiver?");
+    } finally {
+      setSearching(0);
+    }
+  }
+
+  async function submitPin() {
+    if (!pinFor) return;
+    const key = accessKeyFromPin(pinFor.device.deviceId, pin);
+    setBusy(true);
+    setPinError("");
+    setPendingKey(pinFor.host, key);
+    try {
+      await receiverApi(pinFor.host).status();
+      await finish(pinFor.host, pinFor.device, key);
+    } catch (e) {
+      setPinError(e instanceof ApiError && e.status === 401 ? "Wrong PIN. Ask the person who set up the receiver." : "The receiver did not answer. Try again.");
+    } finally {
+      setPendingKey(pinFor.host, undefined);
+      setBusy(false);
+    }
+  }
+
+  async function connect(host: string, known?: Device) {
     unlockAlarmSound();
     prepareNotifications();
     setBusy(true);
     setError("");
     try {
-      const device = await receiverApi(host).probe();
-      const status = await receiverApi(host).status().catch(() => null);
-      onAdded({
-        deviceId: device.deviceId,
-        name: device.productName && device.productName !== "" ? `SmartCall ${device.deviceId.slice(-4)}` : device.deviceId,
-        host,
-        lanIp: status?.stationIp
-      });
+      const device = known ?? (await receiverApi(host).probe());
+      if (device.pinRequired) {
+        setPin("");
+        setPinError("");
+        setPinFor({ host, device });
+        return;
+      }
+      await finish(host, device);
     } catch {
       setError(
         host === HOTSPOT_HOST
@@ -116,6 +163,29 @@ export function AddReceiverScreen({
       <div className="sb-sec" style={{ marginTop: 22 }}>
         <h3>Already on the building Wi-Fi?</h3>
       </div>
+      <div className="nc-hint" style={{ marginBottom: 10 }}>
+        Another nurse already set it up? Stay on the same Wi-Fi and search: no address to type.
+      </div>
+      <button className="sb-btn primary" disabled={busy || searching > 0} onClick={() => void search()} type="button">
+        <FiSearch size={15} /> {searching > 0 ? `Searching… ${Math.round(searching * 100)}%` : "Find receivers on this Wi-Fi"}
+      </button>
+      {found && found.length ? (
+        <div className="sb-card" style={{ marginTop: 10 }}>
+          {found.map((f) => (
+            <button className="sb-row nc-found" disabled={busy} key={f.device.deviceId} onClick={() => void connect(f.host, f.device)} type="button">
+              <div className="swatch">{f.device.pinRequired ? <FiLock size={15} /> : <FiWifi size={15} />}</div>
+              <div className="body">
+                <div className="t">{nameOf(f.device)}</div>
+                <div className="s">
+                  {f.host} · firmware {f.device.firmwareVersion}
+                  {f.device.pinRequired ? " · PIN needed" : ""}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="nc-hint" style={{ margin: "14px 0 8px" }}>Or type its address (Settings › Receiver on a phone that has it):</div>
       <div className="sb-field">
         <label>
           <FiWifi size={12} /> Receiver address
@@ -133,6 +203,30 @@ export function AddReceiverScreen({
       </button>
 
       {error ? <div className="nc-error">{error}</div> : null}
+
+      {pinFor ? (
+        <Sheet onClose={() => setPinFor(null)} subtitle={`${nameOf(pinFor.device)} · ${pinFor.host}`} title="Enter the receiver PIN">
+          <div className="nc-hint" style={{ marginBottom: 10 }}>
+            This receiver is protected. Ask the person who set it up for the PIN. This phone remembers it.
+          </div>
+          <div className="sb-field">
+            <input
+              autoFocus
+              inputMode="numeric"
+              maxLength={12}
+              onChange={(e) => setPin(e.target.value.replace(/\s/g, ""))}
+              onKeyDown={(e) => e.key === "Enter" && pin.length >= 4 && void submitPin()}
+              placeholder="PIN"
+              type="password"
+              value={pin}
+            />
+          </div>
+          <button className="sb-btn primary" disabled={busy || pin.length < 4} onClick={() => void submitPin()} type="button">
+            <FiLock size={14} /> {busy ? "Checking…" : "Add receiver"}
+          </button>
+          {pinError ? <div className="nc-error">{pinError}</div> : null}
+        </Sheet>
+      ) : null}
 
       {cloudSupported() ? (
         <>

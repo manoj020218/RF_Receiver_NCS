@@ -37,6 +37,7 @@ public class NurseAlertPlugin extends Plugin {
             // SmartCall modes: "Bed" / "Room" / "Table" / "Desk", and the button names.
             .putString("place", call.getString("place", "Bed"))
             .putString("labels", call.getString("labels", "{}"))
+            .putString("accessKey", call.getString("accessKey", ""))
             .apply();
         try {
             ContextCompat.startForegroundService(context, new Intent(context, NurseAlertService.class));
@@ -103,6 +104,31 @@ public class NurseAlertPlugin extends Plugin {
             }
         }
         call.resolve(offlineState());
+    }
+
+    /** The phone's IPv4 address and prefix on Wi-Fi, for "Find receivers on this Wi-Fi". */
+    @PluginMethod
+    public void wifiAddress(PluginCall call) {
+        JSObject out = new JSObject();
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps == null || !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                android.net.LinkProperties lp = cm.getLinkProperties(n);
+                if (lp == null) continue;
+                for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                    if (la.getAddress() instanceof java.net.Inet4Address) {
+                        out.put("ip", la.getAddress().getHostAddress());
+                        out.put("prefix", la.getPrefixLength());
+                        call.resolve(out);
+                        return;
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        call.resolve(out);
     }
 
     /** Plays the chosen call sound for 3 s (Settings: Test sound). */

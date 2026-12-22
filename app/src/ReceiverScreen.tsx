@@ -13,6 +13,7 @@ import { HistoryTab } from "./HistoryTab";
 import type { SavedReceiver } from "./saved";
 import { SettingsTab } from "./SettingsTab";
 import { useReceiver } from "./useReceiver";
+import { PinPrompt } from "./AccessPin";
 
 type Tab = "calls" | "beds" | "history" | "settings";
 
@@ -95,6 +96,7 @@ export function ReceiverScreen({
         </button>
       </div>
 
+      {live.locked ? <PinPrompt live={live} onSaved={() => undefined} receiver={receiver} /> : null}
       {tab === "calls" ? <CallsTab holdSeconds={settings?.holdAttendSeconds ?? 2} live={live} receiver={receiver} wards={wards} onSwitch={onSwitch} /> : null}
       {tab === "beds" ? <BedsTab live={live} wards={wards} /> : null}
       {tab === "history" ? <HistoryTab live={live} tz={live.status?.time?.tzOffsetMinutes ?? settings?.tzOffsetMinutes ?? 330} /> : null}

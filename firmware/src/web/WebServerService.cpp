@@ -3,6 +3,7 @@
 #include <LittleFS.h>
 
 #include "config/TestBuildConfig.h"
+#include "web/AccessKey.h"
 #include "web/WebServerShared.h"
 
 namespace web {
@@ -65,47 +66,51 @@ bool WebServerService::Begin() {
   auto &server = Server();
   server.on("/", HTTP_GET, [this]() { HandleIndex(); });
   server.on("/api/v1/device", HTTP_GET, [this]() { HandleDevice(); });
-  server.on("/api/v1/status", HTTP_GET, [this]() { HandleStatus(); });
-  server.on("/api/v1/rf/last", HTTP_GET, [this]() { HandleLastRf(); });
+  server.on("/api/v1/status", HTTP_GET, [this]() { if (Authorized()) HandleStatus(); });
+  server.on("/api/v1/rf/last", HTTP_GET, [this]() { if (Authorized()) HandleLastRf(); });
   if (config::kEnableRfProfileProvisioning) {
-    server.on("/api/v1/rf/profiles", HTTP_GET, [this]() { HandleRfProfiles(); });
+    server.on("/api/v1/rf/profiles", HTTP_GET, [this]() { if (Authorized()) HandleRfProfiles(); });
     server.on("/api/v1/rf/profiles", HTTP_POST,
-              [this]() { HandleRfProfileSave(); });
+              [this]() { if (Authorized()) HandleRfProfileSave(); });
   }
-  server.on("/api/v1/config", HTTP_GET, [this]() { HandleConfig(); });
-  server.on("/api/v1/config", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
-  server.on("/api/v1/cloud", HTTP_GET, [this]() { HandleCloudGet(); });
-  server.on("/api/v1/cloud", HTTP_PUT, [this]() { HandleCloudPut(); });
+  server.on("/api/v1/config", HTTP_GET, [this]() { if (Authorized()) HandleConfig(); });
+  server.on("/api/v1/config", HTTP_PUT, [this]() { if (Authorized()) HandleNetworkUpdate(); });
+  server.on("/api/v1/cloud", HTTP_GET, [this]() { if (Authorized()) HandleCloudGet(); });
+  server.on("/api/v1/cloud", HTTP_PUT, [this]() { if (Authorized()) HandleCloudPut(); });
   server.on("/api/v1/provisioning/info", HTTP_GET,
-            [this]() { HandleProvisioningInfo(); });
-  server.on("/api/v1/remotes", HTTP_GET, [this]() { HandleRemotes(); });
-  server.on("/api/v1/remotes", HTTP_POST, [this]() { HandleRemoteSave(); });
-  server.on("/api/v1/remotes/update", HTTP_POST, [this]() { HandleRemoteUpdate(); });
-  server.on("/api/v1/remotes/delete", HTTP_POST, [this]() { HandleRemoteDelete(); });
+            [this]() { if (Authorized()) HandleProvisioningInfo(); });
+  server.on("/api/v1/remotes", HTTP_GET, [this]() { if (Authorized()) HandleRemotes(); });
+  server.on("/api/v1/remotes", HTTP_POST, [this]() { if (Authorized()) HandleRemoteSave(); });
+  server.on("/api/v1/remotes/update", HTTP_POST, [this]() { if (Authorized()) HandleRemoteUpdate(); });
+  server.on("/api/v1/remotes/delete", HTTP_POST, [this]() { if (Authorized()) HandleRemoteDelete(); });
   server.on("/api/v1/remotes/learn/start", HTTP_POST,
-            [this]() { HandleLearnStart(); });
+            [this]() { if (Authorized()) HandleLearnStart(); });
   server.on("/api/v1/remotes/learn/freeze", HTTP_POST,
-            [this]() { HandleLearnFreeze(); });
-  server.on("/api/v1/calls/active", HTTP_GET, [this]() { HandleCalls(); });
+            [this]() { if (Authorized()) HandleLearnFreeze(); });
+  server.on("/api/v1/calls/active", HTTP_GET, [this]() { if (Authorized()) HandleCalls(); });
   server.on("/api/v1/calls/history", HTTP_GET,
-            [this]() { HandleCallHistory(); });
-  server.on("/api/v1/calls/attend", HTTP_POST, [this]() { HandleCallAttend(); });
-  server.on("/api/v1/nurse/settings", HTTP_GET, [this]() { HandleNurseSettingsGet(); });
-  server.on("/api/v1/nurse/settings", HTTP_PUT, [this]() { HandleNurseSettingsPut(); });
-  server.on("/api/v1/time", HTTP_GET, [this]() { HandleTimeGet(); });
-  server.on("/api/v1/time", HTTP_POST, [this]() { HandleTimePost(); });
-  server.on("/api/v1/relay/test", HTTP_POST, [this]() { HandleRelayTest(); });
-  server.on("/api/v1/diag/pins", HTTP_GET, [this]() { HandlePinScan(); });
-  server.on("/api/v1/diag/drive", HTTP_POST, [this]() { HandlePinDrive(); });
-  server.on("/api/v1/system/restart", HTTP_POST, [this]() { HandleRestart(); });
-  server.on("/api/v1/system/factory-reset", HTTP_POST, [this]() { HandleFactoryReset(); });
-  server.on("/api/v1/network", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
-  server.on("/api/v1/ota/status", HTTP_GET, [this]() { HandleOtaStatus(); });
-  server.on("/api/v1/ota/cloud", HTTP_POST, [this]() { HandleOtaCloud(); });
+            [this]() { if (Authorized()) HandleCallHistory(); });
+  server.on("/api/v1/calls/attend", HTTP_POST, [this]() { if (Authorized()) HandleCallAttend(); });
+  server.on("/api/v1/nurse/settings", HTTP_GET, [this]() { if (Authorized()) HandleNurseSettingsGet(); });
+  server.on("/api/v1/nurse/settings", HTTP_PUT, [this]() { if (Authorized()) HandleNurseSettingsPut(); });
+  server.on("/api/v1/time", HTTP_GET, [this]() { if (Authorized()) HandleTimeGet(); });
+  server.on("/api/v1/time", HTTP_POST, [this]() { if (Authorized()) HandleTimePost(); });
+  server.on("/api/v1/relay/test", HTTP_POST, [this]() { if (Authorized()) HandleRelayTest(); });
+  server.on("/api/v1/diag/pins", HTTP_GET, [this]() { if (Authorized()) HandlePinScan(); });
+  server.on("/api/v1/diag/drive", HTTP_POST, [this]() { if (Authorized()) HandlePinDrive(); });
+  server.on("/api/v1/system/restart", HTTP_POST, [this]() { if (Authorized()) HandleRestart(); });
+  server.on("/api/v1/system/factory-reset", HTTP_POST, [this]() { if (Authorized()) HandleFactoryReset(); });
+  server.on("/api/v1/network", HTTP_PUT, [this]() { if (Authorized()) HandleNetworkUpdate(); });
+  server.on("/api/v1/ota/status", HTTP_GET, [this]() { if (Authorized()) HandleOtaStatus(); });
+  server.on("/api/v1/ota/cloud", HTTP_POST, [this]() { if (Authorized()) HandleOtaCloud(); });
+  server.on("/api/v1/access", HTTP_PUT, [this]() { if (Authorized()) HandleAccessPut(); });
   server.on("/update", HTTP_POST, [this]() { HandleUpdateDone(); },
             [this]() { HandleUpdateUpload(); });
   // The phone app runs from another origin (http://localhost in the WebView):
   // every reply carries Access-Control-Allow-Origin, and preflights are answered here.
+  // The access key header must be collected to be readable by Authorized().
+  static const char *kHeaders[] = {"X-Access-Key"};
+  server.collectHeaders(kHeaders, 1);
   server.enableCORS(true);
   server.onNotFound([this]() { HandleNotFound(); });
   server.begin();
@@ -116,6 +121,29 @@ namespace {
 int gDrivenPin = -1;          // pin-finder: pin held LOW, released at gDriveUntilMs
 uint32_t gDriveUntilMs = 0;
 }  // namespace
+
+// Access PIN: when set, every API call except GET /api/v1/device must carry the key.
+bool WebServerService::Authorized() {
+  if (accesspin::Matches(Server().header("X-Access-Key"))) return true;
+  Server().send(401, "application/json", "{\"status\":\"pin_required\"}");
+  return false;
+}
+
+// PUT /api/v1/access {"key":"<64 hex>"} sets the PIN key, {"key":""} removes it.
+void WebServerService::HandleAccessPut() {
+  StaticJsonDocument<192> doc;
+  if (deserializeJson(doc, Server().arg("plain")) != DeserializationError::Ok || !doc["key"].is<const char *>()) {
+    Server().send(400, "application/json", "{\"status\":\"bad_request\"}");
+    return;
+  }
+  String key = doc["key"].as<const char *>();
+  key.toLowerCase();
+  if (!accesspin::Set(key)) {
+    Server().send(400, "application/json", "{\"status\":\"bad_key\"}");
+    return;
+  }
+  Server().send(200, "application/json", accesspin::IsSet() ? "{\"pinRequired\":true}" : "{\"pinRequired\":false}");
+}
 
 void WebServerService::Tick() {
   Server().handleClient();
@@ -170,7 +198,7 @@ void WebServerService::HandleNotFound() {
   auto &server = Server();
   if (server.method() == HTTP_OPTIONS) {
     server.sendHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+    server.sendHeader("Access-Control-Allow-Headers", "Content-Type, X-Access-Key");
     server.sendHeader("Access-Control-Max-Age", "600");
     server.send(204);
     return;

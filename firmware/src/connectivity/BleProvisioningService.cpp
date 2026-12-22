@@ -9,6 +9,8 @@
 #include <WiFi.h>
 #include <esp_bt.h>
 
+#include "web/AccessKey.h"
+
 namespace connectivity {
 
 namespace {
@@ -47,7 +49,7 @@ bool IsAllowedProvisionKey(const char *key) {
          std::strcmp(key, "password") == 0 ||
          std::strcmp(key, "clearWifi") == 0 ||
          std::strcmp(key, "apRecovery") == 0 ||
-         std::strcmp(key, "scan") == 0;
+         std::strcmp(key, "scan") == 0 || std::strcmp(key, "key") == 0;
 }
 
 bool ContainsOnlyAllowedKeys(JsonObjectConst object) {
@@ -258,6 +260,11 @@ bool BleProvisioningService::ApplyJson(const char *payload) {
 
   const JsonObjectConst request = doc.as<JsonObjectConst>();
   if (!ContainsOnlyAllowedKeys(request)) {
+    return false;
+  }
+  // Access PIN set: Wi-Fi changes over Bluetooth need the same key as the local API.
+  if (accesspin::IsSet() && !accesspin::Matches(String(request["key"] | ""))) {
+    SetProvisionStatus("error", "pin_required");
     return false;
   }
   if (request["scan"] | false) {

@@ -84,6 +84,8 @@ class WebServerService {
   void HandleTimeGet();
   void HandleTimePost();
   void HandleRelayTest();
+  bool Authorized();
+  void HandleAccessPut();
   void HandlePinScan();
   void HandlePinDrive();
   void HandleRestart();

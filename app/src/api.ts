@@ -5,6 +5,7 @@
  */
 
 import { buttonName, type ServiceMode } from "./modes";
+import { listReceivers } from "./saved";
 
 export class ApiError extends Error {
   constructor(
@@ -26,6 +27,8 @@ export type Device = {
   deviceId: string;
   macAddress: string;
   hostName: string;
+  /** Firmware 0.5.0+: the receiver has an access PIN; every other call needs the key. */
+  pinRequired?: boolean;
 };
 
 export type TimeInfo = {
@@ -141,12 +144,32 @@ export const buttonTypeLabel = (value: number): string => buttonName(value);
 
 const TIMEOUT_MS = 4000;
 
+/** Keys to try for an address before the receiver is saved (while adding it). */
+const pendingKeys = new Map<string, string>();
+export function setPendingKey(host: string, key: string | undefined): void {
+  if (key) pendingKeys.set(host, key);
+  else pendingKeys.delete(host);
+}
+
+/** The access key for whichever saved receiver answers at this address. */
+export function accessKeyFor(host: string): string | undefined {
+  const pending = pendingKeys.get(host);
+  if (pending) return pending;
+  return listReceivers().find((r) => r.host === host || r.lanIp === host)?.accessKey;
+}
+
+const withKey = (host: string, init: RequestInit): RequestInit => {
+  const key = accessKeyFor(host);
+  if (!key) return init;
+  return { ...init, headers: { ...(init.headers as Record<string, string> | undefined), "X-Access-Key": key } };
+};
+
 async function request<T>(host: string, path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetch(`http://${host}/api/v1${path}`, { ...init, signal: controller.signal });
+    response = await fetch(`http://${host}/api/v1${path}`, { ...withKey(host, init), signal: controller.signal });
   } catch (error) {
     const reason = error instanceof Error && error.name === "AbortError" ? "no answer" : "not reachable";
     throw new ApiError(`Receiver ${reason}. Check the phone is on the receiver's Wi-Fi.`);
@@ -183,6 +206,8 @@ export function receiverApi(host: string) {
   return {
     device: () => request<Device>(host, "/device"),
     probe: () => request<Device>(host, "/device", {}, 2500),
+    /** Network search: short timeout, many addresses at once. */
+    probeQuick: () => request<Device>(host, "/device", {}, 1200),
     status: () => request<Status>(host, "/status"),
     calls: () => request<{ calls: Call[] }>(host, "/calls/active").then((r) => r.calls ?? []),
     history: () => request<{ history: HistoryEntry[] }>(host, "/calls/history", {}, 8000).then((r) => r.history ?? []),
@@ -202,6 +227,8 @@ export function receiverApi(host: string) {
     cloud: () => request<CloudConfig>(host, "/cloud"),
     setCloud: (patch: CloudPatch) => put<unknown>(host, "/cloud", patch),
     restart: () => post<unknown>(host, "/system/restart"),
+    /** Sets ("" removes) the receiver's access PIN key (firmware 0.5.0+). */
+    setAccessKey: (key: string) => put<{ pinRequired: boolean }>(host, "/access", { key }),
     factoryReset: () => post<unknown>(host, "/system/factory-reset", { confirm: "RESET" }),
     otaStatus: () => request<Record<string, unknown>>(host, "/ota/status"),
     /** Local firmware update: the receiver checks the image and restarts (POST /update). */
@@ -211,6 +238,8 @@ export function receiverApi(host: string) {
         form.append("firmware", file, "firmware.bin");
         const xhr = new XMLHttpRequest();
         xhr.open("POST", `http://${host}/update`);
+        const key = accessKeyFor(host);
+        if (key) xhr.setRequestHeader("X-Access-Key", key);
         xhr.timeout = 120000;
         xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
         xhr.onload = () => (xhr.status === 200 ? resolve(xhr.responseText) : reject(new ApiError(xhr.responseText || `Receiver answered ${xhr.status}`, xhr.status)));

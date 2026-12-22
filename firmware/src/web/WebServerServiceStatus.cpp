@@ -9,6 +9,7 @@
 #include "config/TestBuildConfig.h"
 #include "soc/gpio_reg.h"
 #include "identity/ProductIdentity.h"
+#include "web/AccessKey.h"
 #include "web/WebServerShared.h"
 
 namespace web {
@@ -169,6 +170,7 @@ void WebServerService::BuildDeviceDocument(JsonDocument &document) const {
   document["deviceId"] = deviceIdentity_.deviceId;
   document["macAddress"] = deviceIdentity_.macAddress;
   document["hostName"] = wifiManager_.HostName();
+  document["pinRequired"] = accesspin::IsSet();
   document["bleName"] = deviceIdentity_.bleProvisioningName;
   document["buildChannel"] = config::kBuildChannel;
   document["bleMode"] = "wifi_only";

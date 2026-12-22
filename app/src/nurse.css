@@ -112,3 +112,6 @@
 .nc-cloud-body b{font-size:15px;}
 .nc-cloud-body small{font-size:12px; color:var(--muted);}
 .nc-cloud-attend{width:auto; height:40px; padding:0 14px; flex:none;}
+
+.nc-found{width:100%; background:none; border:none; font:inherit; color:inherit; text-align:left; cursor:pointer;}
+.nc-found:active{background:var(--bg);}

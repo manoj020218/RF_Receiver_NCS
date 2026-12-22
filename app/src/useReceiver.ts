@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { alarmLevel, diffCalls, forMyWards } from "./alerts";
 import { notify, playAlarm, prepareNotifications } from "./alarm";
 import { backgroundActive, watchReceiver, onDuty } from "./backgroundAlerts";
-import { buttonTypeLabel, HOTSPOT_HOST, receiverApi, type Call, type ReceiverApi, type Status } from "./api";
+import { ApiError, buttonTypeLabel, HOTSPOT_HOST, receiverApi, type Call, type ReceiverApi, type Status } from "./api";
 import { bedLabel, phoneTzMinutes } from "./format";
 import { getMyWards, saveReceiver, type SavedReceiver } from "./saved";
 
@@ -24,6 +24,8 @@ export function useReceiver(saved: SavedReceiver) {
   const [link, setLink] = useState<Link>("connecting");
   const [status, setStatus] = useState<Status | null>(null);
   const [calls, setCalls] = useState<Call[]>([]);
+  /** The receiver answers 401: it has an access PIN this phone does not know (yet). */
+  const [locked, setLocked] = useState(false);
   const previous = useRef<Call[] | null>(null);
   const failures = useRef(0);
   const clockChecked = useRef(false);
@@ -47,6 +49,7 @@ export function useReceiver(saved: SavedReceiver) {
       const [nextStatus, nextCalls] = await Promise.all([client.status(), client.calls()]);
       if (hostRef.current !== current) return;
       failures.current = 0;
+      setLocked(false);
       setLink("online");
       setStatus(nextStatus);
       setCalls(nextCalls);
@@ -88,8 +91,13 @@ export function useReceiver(saved: SavedReceiver) {
           void client.saveSettings({ tzOffsetMinutes: tz }).catch(() => undefined);
         }
       }
-    } catch {
+    } catch (error) {
       if (hostRef.current !== current) return;
+      if (error instanceof ApiError && error.status === 401) {
+        setLocked(true);
+        setLink("online");
+        return;
+      }
       failures.current += 1;
       if (failures.current >= 2) {
         setLink("offline");
@@ -124,6 +132,6 @@ export function useReceiver(saved: SavedReceiver) {
     };
   }, [poll]);
 
-  return { api, host, link, status, calls, refresh: poll };
+  return { api, host, link, status, calls, locked, refresh: poll };
 }
 export type Live = ReturnType<typeof useReceiver>;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-22
+
+- Optional receiver access PIN. When set, every local API call except GET /api/v1/device needs
+  `X-Access-Key: sha256hex("<deviceId>:<PIN>")` (401 `pin_required` otherwise), including the
+  firmware upload and Wi-Fi changes over Bluetooth. Only the key is stored (NVS "access"), never
+  the PIN. PUT /api/v1/access {"key": "..."} sets it, {"key": ""} removes it. Factory reset clears it.
+- GET /api/v1/device reports `pinRequired`, so the app can find receivers on the Wi-Fi and ask for the PIN.
+
 ## 0.4.10 — 2026-12-22
 
 - The external status LED (GPIO5) shows the same steady patterns as the onboard LED:

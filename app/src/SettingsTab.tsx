@@ -7,6 +7,7 @@ import type { NurseSettings, RelayMode } from "./api";
 import { clockTime, dayLabel } from "./format";
 import { compareVersions } from "./MaintenanceSection";
 import { CloudSection } from "./CloudSection";
+import { AccessPinSection } from "./AccessPin";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { activeMode, type ServiceMode } from "./modes";
 import { ModePicker } from "./ModePicker";
@@ -384,6 +385,8 @@ export function SettingsTab({
         <InfoRow label="Buttons learned" value={String(st?.pairedRemotes ?? "—")} />
         <InfoRow label="Device" value={receiver.deviceId} />
       </div>
+
+      <AccessPinSection live={live} receiver={receiver} />
 
       <div className="sb-sec">
         <h3>Join the building Wi-Fi</h3>
