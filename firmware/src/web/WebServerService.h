@@ -84,6 +84,8 @@ class WebServerService {
   void HandleTimeGet();
   void HandleTimePost();
   void HandleRelayTest();
+  void HandlePinScan();
+  void HandlePinDrive();
   void HandleRestart();
   void HandleFactoryReset();
   void AppendNurseStatus(JsonDocument &document) const;

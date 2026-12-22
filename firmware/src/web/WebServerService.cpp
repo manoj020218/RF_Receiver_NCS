@@ -95,6 +95,8 @@ bool WebServerService::Begin() {
   server.on("/api/v1/time", HTTP_GET, [this]() { HandleTimeGet(); });
   server.on("/api/v1/time", HTTP_POST, [this]() { HandleTimePost(); });
   server.on("/api/v1/relay/test", HTTP_POST, [this]() { HandleRelayTest(); });
+  server.on("/api/v1/diag/pins", HTTP_GET, [this]() { HandlePinScan(); });
+  server.on("/api/v1/diag/drive", HTTP_POST, [this]() { HandlePinDrive(); });
   server.on("/api/v1/system/restart", HTTP_POST, [this]() { HandleRestart(); });
   server.on("/api/v1/system/factory-reset", HTTP_POST, [this]() { HandleFactoryReset(); });
   server.on("/api/v1/network", HTTP_PUT, [this]() { HandleNetworkUpdate(); });
@@ -110,7 +112,59 @@ bool WebServerService::Begin() {
   return true;
 }
 
-void WebServerService::Tick() { Server().handleClient(); }
+namespace {
+int gDrivenPin = -1;          // pin-finder: pin held LOW, released at gDriveUntilMs
+uint32_t gDriveUntilMs = 0;
+}  // namespace
+
+void WebServerService::Tick() {
+  Server().handleClient();
+  if (gDrivenPin >= 0 && static_cast<int32_t>(millis() - gDriveUntilMs) >= 0) {
+    pinMode(gDrivenPin, INPUT_PULLUP);
+    gDrivenPin = -1;
+  }
+}
+
+// Wiring finder. GET /api/v1/diag/pins: level of every free pad (pull-up on, 1 = open,
+// 0 = to GND) so a button shows which pad it is really on. POST /api/v1/diag/drive?gpio=N:
+// that free pad LOW for 3 s, to find the pad a low-trigger relay input is on.
+// Pads in use (RF 3/4, LEDs 5/8, relay 7, reset 1, USB 18/19) are read only / not driven.
+namespace {
+constexpr int kFreePads[] = {0, 2, 6, 9, 10, 20, 21};
+bool IsFreePad(int gpio) {
+  for (int p : kFreePads) if (p == gpio) return true;
+  return false;
+}
+}  // namespace
+
+void WebServerService::HandlePinScan() {
+  StaticJsonDocument<512> doc;
+  JsonObject levels = doc.createNestedObject("levels");
+  for (int p : kFreePads) {
+    if (p != gDrivenPin) pinMode(p, INPUT_PULLUP);
+    levels[String(p)] = digitalRead(p);
+  }
+  levels["1"] = digitalRead(1);   // reset button pad (already a pull-up input)
+  doc["note"] = "1 = open, 0 = connected to GND";
+  String out;
+  serializeJson(doc, out);
+  Server().send(200, "application/json", out);
+}
+
+void WebServerService::HandlePinDrive() {
+  const int gpio = Server().hasArg("gpio") ? Server().arg("gpio").toInt() : -1;
+  if (!IsFreePad(gpio)) {
+    Server().send(400, "application/json", "{\"status\":\"not_a_free_pad\"}");
+    return;
+  }
+  if (gDrivenPin >= 0) pinMode(gDrivenPin, INPUT_PULLUP);
+  digitalWrite(gpio, LOW);
+  pinMode(gpio, OUTPUT);
+  digitalWrite(gpio, LOW);
+  gDrivenPin = gpio;
+  gDriveUntilMs = millis() + 3000;
+  Server().send(200, "application/json", "{\"status\":\"low_for_3s\"}");
+}
 
 void WebServerService::HandleNotFound() {
   auto &server = Server();

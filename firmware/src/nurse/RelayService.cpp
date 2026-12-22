@@ -9,7 +9,10 @@ void RelayService::Begin(gpio_num_t pin, bool activeLow) {
   activeLow_ = activeLow;
   if (pin_ == GPIO_NUM_NC) return;
   digitalWrite(static_cast<int>(pin_), activeLow_ ? HIGH : LOW);  // off, before OUTPUT
-  pinMode(static_cast<int>(pin_), OUTPUT);
+  // Low-trigger 5 V relay modules pull IN up to 5 V: a 3.3 V "HIGH" still lights their opto
+  // and the relay stays on. Open drain: on = pulled to GND, off = released (the module's own
+  // pull-up turns it off). Active-high relay drivers keep a normal push-pull output.
+  pinMode(static_cast<int>(pin_), activeLow_ ? OUTPUT_OPEN_DRAIN : OUTPUT);
   Drive(false);
 }
 

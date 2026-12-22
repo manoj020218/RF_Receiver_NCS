@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.7 — 2026-12-22
+
+- Relay output is open drain for low-trigger modules: on = pulled to GND, off = released.
+  A 5 V low-trigger module pulls IN up to 5 V, and a 3.3 V "HIGH" still lit its opto, so the
+  relay was on from power-up. Verified on the bench: off at rest, 3 s on with Test relay.
+- Wiring finder: GET /api/v1/diag/pins (levels of free pads + reset pad, 1 open / 0 GND),
+  POST /api/v1/diag/drive?gpio=N (a free pad LOW for 3 s).
+
 ## 0.4.6 — 2026-12-21
 
 RAM again: with a phone left connected over Bluetooth (nRF Connect) Bluetooth never switched
