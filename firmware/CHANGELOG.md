@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.8 — 2026-12-22
+
+- Factory-reset button on GPIO0 (was GPIO1). Found with the wiring finder: the bench button
+  pulls GPIO0 to GND; GPIO1 never changed. GPIO0 is not a strapping pin on the C3.
+
 ## 0.4.7 — 2026-12-22
 
 - Relay output is open drain for low-trigger modules: on = pulled to GND, off = released.

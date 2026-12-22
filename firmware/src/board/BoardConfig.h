@@ -21,7 +21,7 @@ inline constexpr BoardProfile kBoardProfile{
         GPIO_NUM_8,
         GPIO_NUM_5,
         kUnusedGpio,  // buzzer
-        GPIO_NUM_1,   // factory-reset button to GND (internal pull-up), hold 10 s
+        GPIO_NUM_0,   // factory-reset button to GND (internal pull-up), hold 10 s (0.4.8: was 1)
         GPIO_NUM_7,   // relay module input, ACTIVE LOW (see kRelayActiveLow)
     },
 };

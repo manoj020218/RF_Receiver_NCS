@@ -128,9 +128,9 @@ void WebServerService::Tick() {
 // Wiring finder. GET /api/v1/diag/pins: level of every free pad (pull-up on, 1 = open,
 // 0 = to GND) so a button shows which pad it is really on. POST /api/v1/diag/drive?gpio=N:
 // that free pad LOW for 3 s, to find the pad a low-trigger relay input is on.
-// Pads in use (RF 3/4, LEDs 5/8, relay 7, reset 1, USB 18/19) are read only / not driven.
+// Pads in use (RF 3/4, LEDs 5/8, relay 7, reset 0, USB 18/19) are read only / not driven.
 namespace {
-constexpr int kFreePads[] = {0, 2, 6, 9, 10, 20, 21};
+constexpr int kFreePads[] = {1, 2, 6, 9, 10, 20, 21};
 bool IsFreePad(int gpio) {
   for (int p : kFreePads) if (p == gpio) return true;
   return false;
@@ -144,7 +144,7 @@ void WebServerService::HandlePinScan() {
     if (p != gDrivenPin) pinMode(p, INPUT_PULLUP);
     levels[String(p)] = digitalRead(p);
   }
-  levels["1"] = digitalRead(1);   // reset button pad (already a pull-up input)
+  levels["0"] = digitalRead(0);   // reset button pad (already a pull-up input)
   doc["note"] = "1 = open, 0 = connected to GND";
   String out;
   serializeJson(doc, out);
