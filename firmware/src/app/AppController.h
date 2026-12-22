@@ -107,6 +107,7 @@ class AppController {
   uint8_t resetLedMode_ = 0;
   uint32_t resetAcceptedMs_ = 0;
   void DriveResetLeds(uint32_t nowMs);
+  bool IdleLedLit(uint32_t nowMs) const;
   bool onlineEventPending_ = true;
 };
 

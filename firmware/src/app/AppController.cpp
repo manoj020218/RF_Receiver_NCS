@@ -191,6 +191,15 @@ void AppController::InitializeExternalSignalLed() {
   externalSignalLedInitialized_ = true;
 }
 
+// Steady state on both LEDs (onboard GPIO8 and external GPIO5) when nothing else is shown:
+// not set up (factory default, no Wi-Fi saved) = continuous fast blink;
+// Wi-Fi saved but not connected = slow blink; normal = off.
+bool AppController::IdleLedLit(uint32_t nowMs) const {
+  if (configManager_.settings().wifiSsid[0] == 0) return ((nowMs / 150) % 2) == 0;
+  if (!wifiManager_.IsStationConnected()) return ((nowMs / 500) % 2) == 0;
+  return false;
+}
+
 void AppController::UpdateStatusLed(uint32_t nowMs) {
   if (!statusLedInitialized_ || resetLedMode_ != 0) {
     return;   // the reset button drives the LEDs while it is held
@@ -204,15 +213,7 @@ void AppController::UpdateStatusLed(uint32_t nowMs) {
   const bool confirming =
       confirmBlinkUntilMs_ != 0 &&
       static_cast<int32_t>(confirmBlinkUntilMs_ - nowMs) > 0;
-  // Steady state shown when nothing else is: not set up (factory default, no Wi-Fi saved)
-  // = continuous fast blink; Wi-Fi saved but not connected = slow blink; normal = off.
-  bool idleLit = false;
-  if (configManager_.settings().wifiSsid[0] == '\0') {
-    idleLit = ((nowMs / 150) % 2) == 0;
-  } else if (!wifiManager_.IsStationConnected()) {
-    idleLit = ((nowMs / 500) % 2) == 0;
-  }
-  const bool lit = confirming ? ((nowMs / 100) % 2) == 0 : (pulseActive || idleLit);
+  const bool lit = confirming ? ((nowMs / 100) % 2) == 0 : (pulseActive || IdleLedLit(nowMs));
   digitalWrite(static_cast<int>(board::kBoardProfile.pins.statusLedGpio),
                lit ? LOW : HIGH);
   if (!pulseActive) {
@@ -233,7 +234,7 @@ void AppController::UpdateExternalSignalLed(uint32_t nowMs) {
       static_cast<int32_t>(confirmBlinkUntilMs_ - nowMs) > 0;
   if (!confirming) confirmBlinkUntilMs_ = 0;
   // Attended by hold: fast blink for 2 s so the nurse knows she can let go.
-  const bool level = confirming ? ((nowMs / 100) % 2) == 0 : pulseActive;
+  const bool level = confirming ? ((nowMs / 100) % 2) == 0 : (pulseActive || IdleLedLit(nowMs));
   digitalWrite(static_cast<int>(board::kBoardProfile.pins.externalSignalLedGpio),
                level ? HIGH : LOW);
   if (!pulseActive) {

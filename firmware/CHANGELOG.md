@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.10 — 2026-12-22
+
+- The external status LED (GPIO5) shows the same steady patterns as the onboard LED:
+  not set up = continuous fast blink, Wi-Fi saved but not connected = slow blink.
+
 ## 0.4.9 — 2026-12-22
 
 Status LED shows the state when nothing else is happening:
