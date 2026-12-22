@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.9 — 2026-12-22
+
+Status LED shows the state when nothing else is happening:
+- not set up (factory default, no Wi-Fi saved): continuous fast blink — after a factory reset
+  the user can see it worked;
+- Wi-Fi saved but not connected: slow blink (1 per second);
+- normal: off, with the usual flash for each button press.
+
 ## 0.4.8 — 2026-12-22
 
 - Factory-reset button on GPIO0 (was GPIO1). Found with the wiring finder: the bench button

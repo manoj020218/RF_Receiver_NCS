@@ -251,7 +251,15 @@ export function CallsTab({ live, receiver, wards, holdSeconds, onSwitch }: { liv
         </>
       ) : visible.length === 0 ? (
         <div className="sb-empty">
-          {live.link === "online" ? `All quiet. A call appears here the moment a ${activeMode().caller} presses the button.` : "Waiting for the receiver…"}
+          {live.link === "online" ? `All quiet. A call appears here the moment a ${activeMode().caller} presses the button.` : (
+            <>
+              Waiting for the receiver…
+              <div className="nc-hint" style={{ marginTop: 10 }}>
+                Status LED blinking fast? The receiver was reset to factory settings. Remove it in Settings and
+                add it again with “Add receiver” (Bluetooth).
+              </div>
+            </>
+          )}
           {hiddenCount ? <div style={{ marginTop: 8 }}>{hiddenCount} call(s) in other {activeMode().areas.toLowerCase()}.</div> : null}
         </div>
       ) : (

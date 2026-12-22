@@ -204,7 +204,15 @@ void AppController::UpdateStatusLed(uint32_t nowMs) {
   const bool confirming =
       confirmBlinkUntilMs_ != 0 &&
       static_cast<int32_t>(confirmBlinkUntilMs_ - nowMs) > 0;
-  const bool lit = confirming ? ((nowMs / 100) % 2) == 0 : pulseActive;
+  // Steady state shown when nothing else is: not set up (factory default, no Wi-Fi saved)
+  // = continuous fast blink; Wi-Fi saved but not connected = slow blink; normal = off.
+  bool idleLit = false;
+  if (configManager_.settings().wifiSsid[0] == '\0') {
+    idleLit = ((nowMs / 150) % 2) == 0;
+  } else if (!wifiManager_.IsStationConnected()) {
+    idleLit = ((nowMs / 500) % 2) == 0;
+  }
+  const bool lit = confirming ? ((nowMs / 100) % 2) == 0 : (pulseActive || idleLit);
   digitalWrite(static_cast<int>(board::kBoardProfile.pins.statusLedGpio),
                lit ? LOW : HIGH);
   if (!pulseActive) {

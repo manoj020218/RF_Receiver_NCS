@@ -12,7 +12,7 @@ inline constexpr ProductIdentity kProductIdentityConfig{
     "PD-RFNC-01",
     "JNX-RFNC-C3-01",
     "HW-RFNC-C3-SRX882-R1",
-    "0.4.8",
+    "0.4.9",
     "JNX-RFNC",
     "Jenix India",
 };
