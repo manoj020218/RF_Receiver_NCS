@@ -5,3 +5,6 @@
 *_route.log
 *-backups/
 receiver_rev1/fab/gerber/
+receiver_rev2/fab/gerber/
+drc_stubs.json
+__pycache__/

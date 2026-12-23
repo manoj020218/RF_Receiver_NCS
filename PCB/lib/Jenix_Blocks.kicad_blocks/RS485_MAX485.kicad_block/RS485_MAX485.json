@@ -1,0 +1,5 @@
+{
+  "description": "RS485 half duplex, MAX485 (DIP-8, 5 V). Jumper block JP1: on = RS485, off = MCU pins free for DI/DO. RO 5V->3V3 divider (R9 1k / R10 2k), DE+/RE pull-down (R11), JP2 120R terminator, optional bias (R12/R13 680R) and TVS (D5/D6 SMAJ6.5CA), 3-pin 5.08 mm screw terminal A B GND. Footprint area 41.4 x 21.6 mm.",
+  "keywords": "RS485 MAX485 Jenix half-duplex jumper DIO",
+  "fields": {}
+}

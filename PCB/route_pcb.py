@@ -17,7 +17,7 @@ from pathlib import Path
 import pcbnew
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "receiver_rev1"
+OUT = HERE / os.environ.get("BOARD_DIR", "receiver_rev1")
 JAR = Path(r"D:/IOT Device/Ch32 RF PCB/P10 Driver/tools") / "freerouting" / "freerouting-2.1.0.jar"
 KICAD_CLI = r"C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
 
