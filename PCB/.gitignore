@@ -1,0 +1,7 @@
+~*.lck
+*.kicad_prl
+*.dsn
+*.ses
+*_route.log
+*-backups/
+receiver_rev1/fab/gerber/

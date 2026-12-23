@@ -1,0 +1,50 @@
+** Drc report for receiver_rev1.kicad_pcb **
+** Created on 2026-12-23T10:33:51 **
+** Report includes: Errors, Warnings **
+
+** Found 8 DRC violations **
+[starved_thermal]: Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1)
+    Local override; error
+    @(39.9500 mm, 39.9500 mm): Zone [GND] on B.Cu, priority 0
+    @(57.2400 mm, 64.7400 mm): PTH pad 15 [GND] of U1
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(114.0000 mm, 40.0000 mm): Segment on Edge.Cuts
+    @(111.9750 mm, 71.5000 mm): Segment of J3 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(114.0000 mm, 40.0000 mm): Segment on Edge.Cuts
+    @(111.9750 mm, 76.5000 mm): Segment of J3 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(114.0000 mm, 40.0000 mm): Segment on Edge.Cuts
+    @(113.9750 mm, 76.5000 mm): Segment of J3 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(53.8800 mm, 85.0000 mm): Reference field of J1
+    @(55.6000 mm, 85.4000 mm): PCB text '5V IN' on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(61.7900 mm, 78.1500 mm): Segment of D2 on F.Silkscreen
+    @(64.3100 mm, 78.6300 mm): Reference field of R4
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(58.4500 mm, 66.5000 mm): Reference field of C2
+    @(41.0300 mm, 48.0000 mm): Rectangle of U1 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(47.2500 mm, 66.7500 mm): Reference field of C1
+    @(41.0300 mm, 48.0000 mm): Rectangle of U1 on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **
