@@ -1,0 +1,5 @@
+{
+  "description": "RS485 half duplex strip (like the sold TTL-RS485 modules): SP3485/MAX3485 3.3 V SOIC-8, RO/DI/DE straight to the MCU (3.3 V), DE+/RE pull-down (R11), C9 100nF, F3/F4 PTC 1206 50mA in A/B, SM712 (D5), JP2 120R terminator, optional bias R12/R13 680R, 3-pin 5.08 mm screw terminal A B GND at the right end. Area 42.5 x 11.4 mm, terminal at the board edge.",
+  "keywords": "RS485 SP3485 MAX3485 SM712 Jenix half-duplex strip 3V3",
+  "fields": {}
+}

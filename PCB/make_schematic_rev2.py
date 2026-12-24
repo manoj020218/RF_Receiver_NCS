@@ -1,10 +1,13 @@
-"""Schematic of the Jenix SmartCall RF receiver board rev 2 (JNX-RFNC): ESP32-C3-WROOM-02 on the board.
+"""Schematic of the Jenix SmartCall RF receiver board rev 2.1 (JNX-RFNC): ESP32-C3-WROOM-02 on the board.
 
-    python PCB/make_schematic_rev2.py   -> PCB/receiver_rev2/receiver_rev2.kicad_sch (+ project, lib tables)
+    python PCB/make_schematic_rev2.py   -> PCB/receiver_rev21/receiver_rev21.kicad_sch (+ project, lib tables)
+
+rev 2.1 (owner 2026-12-24): RS485 = 3.3 V SOIC-8 transceiver + SM712 + PTCs, no jumper block; 3.5 mm jack replaced
+by a 2-pin screw terminal "SIREN OUT" (+ = 5 V through the relay, - = GND). rev 2 stays in receiver_rev2/ (git 7a71a60).
 
 Parts (owner 2026-12-22): ESP32-C3 SuperMini, ready-made 433 MHz receiver module on 4 holes 2.54 mm
 (IPS300 / RXB6 type: GND DATA DATA VDD), 6x6 reset button, 3 mm status LED, 5 V in on a 2.54 mm header,
-on-board 5 V relay that puts +5 V on the Tip of an SMD 3.5 mm TRRS jack (Ring 1, Ring 2, Sleeve = GND),
+on-board 5 V relay that puts +5 V on the SIREN OUT terminal (rev 2: on the Tip of a 3.5 mm jack),
 so a 5 V strobe / buzzer plugs straight in. Pins follow the bench firmware (fw 0.5.x board table):
 RF DATA IO4, status LED IO5 (active HIGH), reset button IO0 (to GND), relay IO7.
 Connections are made with net labels and power symbols on short wire stubs, so ERC checks every pin.
@@ -16,12 +19,12 @@ from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "receiver_rev2"
+OUT = HERE / "receiver_rev21"
 PROJECT = OUT.name
 STOCK = Path(r"C:/Program Files/KiCad/10.0/share/kicad/symbols")
 ROOT_UUID = "8b1e6c27-5a4d-4f93-b2c8-1d7e9a3f6c52"
 G = 2.54
-REV = "2"
+REV = "2.1"
 
 
 def uid(): return str(uuid.uuid4())
@@ -55,9 +58,9 @@ LIBS = {"RF_Module:ESP32-C3-WROOM-02": block((STOCK / "RF_Module.kicad_sym").rea
         "Regulator_Linear:AP1117-15": block((STOCK / "Regulator_Linear.kicad_sym").read_text(encoding="utf-8"), "AP1117-15")}
 for lib, n in [("Device", "R"), ("Device", "C"), ("Device", "C_Polarized"), ("Device", "D_Zener"), ("Device", "D_Schottky"),
                ("Device", "D"), ("Device", "LED"), ("Device", "Polyfuse"), ("Transistor_BJT", "Q_NPN_EBC"),
-               ("Switch", "SW_Push"), ("Relay", "SANYOU_SRD_Form_C"), ("Connector_Audio", "AudioJack4"),
+               ("Switch", "SW_Push"), ("Relay", "SANYOU_SRD_Form_C"), 
                ("Connector_Generic", "Conn_01x02"), ("Connector_Generic", "Conn_01x04"), ("Connector_Generic", "Conn_01x06"), ("Connector_Generic", "Conn_01x08"), ("Connector_Generic", "Conn_01x03"),
-               ("Connector_Generic", "Conn_02x03_Odd_Even"), ("Interface_UART", "LTC2850xS8"), ("Device", "D_TVS"), ("Mechanical", "MountingHole"),
+               ("Connector_Generic", "Conn_02x03_Odd_Even"), ("Interface_UART", "LTC2850xS8"), ("Device", "D_TVS"), ("Device", "D_TVS_Dual_AAC"), ("Mechanical", "MountingHole"),
                ("power", "+5V"), ("power", "+3V3"), ("power", "GND"), ("power", "PWR_FLAG")]:
     LIBS[f"{lib}:{n}"] = block((STOCK / f"{lib}.kicad_sym").read_text(encoding="utf-8"), n)
 PINS = {k: pins_of(v) for k, v in LIBS.items()}
@@ -219,10 +222,10 @@ label(d3["2"], "LED_A")
 power(d3["1"], "GND")
 text("SW1 IO0 to GND: hold 10 s = factory reset. D3 status LED on IO5.", 60 * G, 66 * G)
 
-# ---------------- relay output -> 3.5 mm jack ----------------
+# ---------------- relay output -> SIREN OUT terminal ----------------
 k1 = place("Relay:SANYOU_SRD_Form_C", "K1", "SRD-05VDC-SL-C", 104 * G, 34 * G, "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C",
            fields_dy=(-11.43, 11.43))
-connect(k1, {"5": "+5V", "2": "RELAY_COIL", "1": "OUT_COM", "3": "JACK_TIP", "4": None})
+connect(k1, {"5": "+5V", "2": "RELAY_COIL", "1": "OUT_COM", "3": "SIREN_P", "4": None})
 q1 = place("Transistor_BJT:Q_NPN_EBC", "Q1", "S8050", 96 * G, 44 * G, "Package_TO_SOT_THT:TO-92_Inline_Wide", fx=5.08)
 connect(q1, {"2": "Q1_B", "1": "GND", "3": "RELAY_COIL"})
 r3 = place("Device:R", "R3", "1k", 88 * G, 40 * G, R1206, fx=3.81)
@@ -237,11 +240,11 @@ label(d4["2"], "RELAY_COIL")
 f2 = place("Device:Polyfuse", "F2", "PTC 0.5A", 118 * G, 26 * G, FP + "PTC_Radial_P5.08mm", fx=3.81)
 power(f2["1"], "+5V")
 label(f2["2"], "OUT_COM")
-j3 = place("Connector_Audio:AudioJack4", "J3", "3.5mm TRRS (PJ-320D)", 126 * G, 36 * G,
-           "Connector_Audio:Jack_3.5mm_PJ320D_Horizontal", fields_dy=(-8.89, 8.89))
-connect(j3, {"T": "JACK_TIP", "R1": "GND", "R2": "GND", "S": "GND"})
-text("IO7 HIGH -> R3 1k -> Q1 S8050 -> K1 5 V relay (D4 flyback, R4 keeps it off at boot). COM <- F2 <- +5V, NO -> jack Tip.", 86 * G, 22 * G)
-text("Jack: Tip = +5 V on a call, Ring 1 / Ring 2 / Sleeve = GND - a 5 V strobe / buzzer plugs straight in.", 86 * G, 24 * G)
+j3 = place("Connector_Generic:Conn_01x02", "J3", "SIREN OUT (+ / -)", 126 * G, 36 * G,
+           "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal")
+connect(j3, {"1": "SIREN_P", "2": "GND"})
+text("IO7 HIGH -> R3 1k -> Q1 S8050 -> K1 5 V relay (D4 flyback, R4 keeps it off at boot). COM <- F2 <- +5V, NO -> SIREN OUT +.", 86 * G, 22 * G)
+text("J3 SIREN OUT: + = 5 V on a call (F2 0.5 A PTC), - = GND. A 5 V strobe / buzzer screws straight in.", 86 * G, 24 * G)
 
 # ---------------- 5 V in ----------------
 j1 = place("Connector_Generic:Conn_01x02", "J1", "DC 5V IN", 62 * G, 80 * G, "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
@@ -268,7 +271,7 @@ j7 = place("Connector_Generic:Conn_01x08", "J7", "SPARE IO", 140 * G, 62 * G, "C
 connect(j7, {"1": "+3V3", "2": "IO1", "3": "IO3", "4": "IO19", "5": "IO18", "6": "IO10", "7": "IO6", "8": "GND"})   # module pin order: no crossings
 text("J7 spare IO of the WROOM-02 (3.3 V only, no protection): IO1 IO3 IO6 IO10 IO18 IO19. IO18/19 = USB D-/D+ (free: flashing is by UART).", 128 * G, 76 * G)
 import jenix_blocks
-jenix_blocks.rs485_schematic(dict(place=place, label=label, power=power, text=text), 104 * G, 104 * G, tx="IO1", rx="IO10", de="IO6")
+jenix_blocks.rs485_3v3_schematic(dict(place=place, label=label, power=power, text=text), 104 * G, 104 * G, tx="IO1", rx="IO10", de="IO6")
 
 for i in range(4):
     place("Mechanical:MountingHole", f"H{i + 1}", "M3", (110 + 6 * i) * G, 82 * G, "MountingHole:MountingHole_3.2mm_M3", fields_dy=(-3.81, 3.81))
@@ -281,8 +284,8 @@ for name, blk in LIBS.items():
 
 sch = (f'(kicad_sch (version 20231120) (generator "eeschema") (generator_version "8.0")\n'
        f'  (uuid "{ROOT_UUID}")\n  (paper "A2")\n'
-       f'  (title_block (title "Jenix SmartCall RF Receiver (JNX-RFNC) rev 2") (date "{date.today()}") (rev "{REV}")\n'
-       f'    (company "Jenix") (comment 1 "ESP32-C3-WROOM-02 + AMS1117 + 433 MHz receiver module + 5 V relay to 3.5 mm jack")\n'
+       f'  (title_block (title "Jenix SmartCall RF Receiver (JNX-RFNC) rev 2.1") (date "{date.today()}") (rev "{REV}")\n'
+       f'    (company "Jenix") (comment 1 "ESP32-C3-WROOM-02 + AMS1117 + 433 MHz receiver module + 5 V relay to SIREN OUT terminal")\n'
        f'    (comment 2 "Generated by PCB/make_schematic_rev2.py - edit the script, not this file"))\n'
        f'  (lib_symbols\n{lib_symbols}  )\n' + "".join(items) +
        '  (sheet_instances (path "/" (page "1")))\n)\n')

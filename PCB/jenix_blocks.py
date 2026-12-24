@@ -111,3 +111,135 @@ def rs485_silk(board, seg, silk, ox, oy, layer):
         t.SetTextThickness(pcbnew.FromMM(0.15))
         t.SetTextAngleDegrees(where[2] if len(where) > 2 else 0)
         t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(ORIGIN[0] + ox + where[0]), pcbnew.FromMM(ORIGIN[1] + oy + where[1])))
+
+
+# ======================= RS485, 3.3 V SMD version (rev 2.1, owner 2026-12-24) =======================
+# SP3485 / MAX3485 (SOIC-8, 3.3 V): RO straight to the MCU (no divider), DI / DE+/RE from the MCU (no jumper block:
+# with U3 not fitted the three pins are free anyway). F3 / F4 PTC 50 mA in A / B + one SM712 (D5) on the chip side:
+# survives +5..24 V wired to A or B by mistake. R12 / R13 bias (optional, ONE end of the bus), JP2 = 120R terminator.
+RS485_3V3_REFS = ["U3", "R11", "C9", "F3", "F4", "D5", "R14", "JP2", "R12", "R13", "J6"]
+
+
+def rs485_3v3_schematic(api, x, y, tx, rx, de):
+    place, label, power, text = api["place"], api["label"], api["power"], api["text"]
+    g = 2.54
+    text("RS485 section (SP3485 / MAX3485, 3.3 V, SOIC-8) - fit only when used. Not fitted = IO pins free for DI/DO.", x, y - 4 * g, 1.5)
+    u3 = place("Interface_UART:LTC2850xS8", "U3", "SP3485 / MAX3485 (3.3V)", x + 14 * g, y + 8 * g, "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+               fields_dy=(-19.05, 19.05))
+    for num, net in {"1": rx, "2": de, "3": de, "4": tx, "6": "RS_A", "7": "RS_B"}.items():
+        label(u3[num], net)
+    power(u3["8"], "+3V3")
+    power(u3["5"], "GND")
+    parts = [("R11", "10k", "Device:R", R1206, de, "GND"), ("C9", "100nF", "Device:C", C1206, "+3V3", "GND"),
+             ("F3", "PTC 1206 50mA", "Device:Polyfuse", ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder"), "RS_A", "BUS_A"),
+             ("F4", "PTC 1206 50mA", "Device:Polyfuse", ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder"), "RS_B", "BUS_B"),
+             ("R12", "680 (opt)", "Device:R", R1206, "BUS_A", "+3V3"), ("R13", "680 (opt)", "Device:R", R1206, "BUS_B", "GND"),
+             ("R14", "120", "Device:R", R1206, "BUS_A", "RS_TERM")]
+    for i, (ref, val, lib, fp, a, b) in enumerate(parts):
+        r = place(lib, ref, val, x + (4 + 9 * i) * g, y + 24 * g, fp[0] + ":" + fp[1], fx=3.81)
+        for pin, net in (("1", a), ("2", b)):
+            power(r[pin], net) if net in ("GND", "+5V", "+3V3") else label(r[pin], net)
+    d5 = place("Device:D_TVS_Dual_AAC", "D5", "SM712", x + 34 * g, y + 8 * g, "Package_TO_SOT_SMD:SOT-23", fields_dy=(-6.35, 6.35))
+    label(d5["1"], "RS_A")
+    label(d5["2"], "RS_B")
+    power(d5["3"], "GND")
+    jp2 = place("Connector_Generic:Conn_01x02", "JP2", "120R TERM", x + 48 * g, y + 6 * g,
+                "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
+    label(jp2["1"], "RS_TERM")
+    label(jp2["2"], "BUS_B")
+    j6 = place("Connector_Generic:Conn_01x03", "J6", "RS485 A B GND", x + 58 * g, y + 6 * g,
+               "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal")
+    label(j6["1"], "BUS_A")
+    label(j6["2"], "BUS_B")
+    power(j6["3"], "GND")
+    text("R11 10k: DE//RE low at boot = receive. F3/F4 PTC + D5 SM712: A/B protection. JP2 on = 120R terminator (bus ends only).", x, y + 34 * g)
+    text("R12 / R13 680R bias: fit at ONE end of the bus only (usually the master).", x, y + 36 * g)
+
+
+def rs485_3v3_layout(ox, oy):
+    def p(dx, dy): return ox + dx, oy + dy
+    F = ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder")
+    return {
+        "R11": (*R1206, *p(3.0, 4.5), 90, False),
+        "U3": ("Package_SO", "SOIC-8_3.9x4.9mm_P1.27mm", *p(10.0, 4.5), 0, False),
+        "C9": (*C1206, *p(17.0, 4.5), 90, False),
+        "F3": (*F, *p(21.5, 4.5), 90, False), "F4": (*F, *p(24.5, 4.5), 90, False),
+        "D5": ("Package_TO_SOT_SMD", "SOT-23", *p(29.0, 4.5), 0, False),
+        "R14": (*R1206, *p(34.5, 4.5), 90, False),
+        "JP2": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", *p(38.6, 2.4), 0, False),
+        "R12": (*R1206, *p(17.0, 13.0), 90, False), "R13": (*R1206, *p(20.0, 13.0), 90, False),
+        "J6": ("TerminalBlock_Phoenix", "TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal", *p(38.2, 15.8), 180, False),
+    }
+
+
+def rs485_3v3_silk(board, seg, silk, ox, oy, layer):
+    import pcbnew
+    w, h = RS485_BOX
+    t0 = oy - 1.0
+    for a, b in [((ox, t0), (ox + w, t0)), ((ox + w, t0), (ox + w, oy + h)), ((ox + w, oy + h), (ox, oy + h)), ((ox, oy + h), (ox, t0))]:
+        seg(board, layer, a, b, 0.2)
+    silk(board, "RS485", ox + 7.5, oy + 13.0, 1.6)
+    silk(board, "fit only when used", ox + 7.5, oy + 15.6, 0.8)
+    silk(board, "J6: GND  B  A", ox + 7.5, oy + 17.6, 0.8)
+    silk(board, "TERM", ox + 38.6, oy + 6.9, 0.8)
+    for dx, txt in [(38.2, "A"), (33.12, "B"), (28.04, "GND")]:
+        silk(board, txt, ox + dx, oy + 12.8, 1.0, pcbnew.B_SilkS)
+    for ref, where in {"R11": (3.0, 8.9, 90), "U3": (10.0, 8.6, 0), "C9": (17.0, 8.9, 90), "F3": (21.5, 8.9, 90),
+                       "F4": (24.5, 8.9, 90), "D5": (29.0, 7.6, 0), "R14": (34.5, 8.9, 90), "R12": (17.0, 17.4, 90),
+                       "R13": (20.0, 17.4, 90), "JP2": None, "J6": None}.items():
+        t = board.FindFootprintByReference(ref).Reference()
+        if where is None:
+            t.SetVisible(False)
+            continue
+        t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.8), pcbnew.FromMM(0.8)))
+        t.SetTextThickness(pcbnew.FromMM(0.15))
+        t.SetTextAngleDegrees(where[2])
+        t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(ORIGIN[0] + ox + where[0]), pcbnew.FromMM(ORIGIN[1] + oy + where[1])))
+
+
+# ---- RS485 3.3 V as a STRIP (like the sold MAX485 modules), owner 2026-12-24 ----
+# One line, MCU side on the left, bus terminal on the right: row A = R11, U3, C9, F3, F4, D5 (SM712);
+# row B = R12, R13 (bias, optional), R14 + JP2 (terminator); J6 screw terminal at the right end, wires leave
+# through the board edge below the strip. Box = 42.5 x 11.4 mm; (ox, oy) = top-left corner.
+RS485_STRIP = (42.5, 11.4)
+
+
+def rs485_strip_layout(ox, oy):
+    def p(dx, dy): return ox + dx, oy + dy
+    F = ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder")
+    ya, yb = 2.6, 9.4
+    return {
+        "R11": (*R1206, *p(1.6, ya), 90, False),
+        "U3": ("Package_SO", "SOIC-8_3.9x4.9mm_P1.27mm", *p(7.0, ya), 0, False),
+        "C9": (*C1206, *p(12.3, ya), 90, False),
+        "F3": (*F, *p(15.3, ya), 90, False), "F4": (*F, *p(18.3, ya), 90, False),
+        "D5": ("Package_TO_SOT_SMD", "SOT-23", *p(22.0, ya), 0, False),
+        "R12": (*R1206, *p(2.6, yb), 0, False), "R13": (*R1206, *p(7.6, yb), 0, False),
+        "R14": (*R1206, *p(12.6, yb), 0, False),
+        "JP2": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", *p(17.4, yb), 90, False),
+        "J6": ("TerminalBlock_Phoenix", "TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",
+               *p(38.6, RS485_STRIP[1] - 5.4), 180, False),
+    }
+
+
+def rs485_strip_silk(board, seg, silk, ox, oy, layer):
+    import pcbnew
+    w, h = RS485_STRIP
+    t0 = oy - 0.6
+    for a, b in [((ox, t0), (ox + w, t0)), ((ox + w, t0), (ox + w, oy + h - 0.6)), ((ox, t0), (ox, oy + h - 0.6))]:
+        seg(board, layer, a, b, 0.2)                     # open at the bottom: the board edge closes the strip
+    silk(board, "RS485 (fit only when used)   J6: GND  B  A", ox + 21.0, t0 - 1.0, 0.8)
+    silk(board, "TERM", ox + 23.4, oy + 9.4, 0.8)
+    for dx, txt in [(38.6, "A"), (33.52, "B"), (28.44, "GND")]:
+        silk(board, txt, ox + dx, oy + 2.6, 1.0, pcbnew.B_SilkS)
+    refs = {"R11": (1.6, 5.75), "U3": (7.0, 5.75), "C9": (12.3, 5.75), "F3": (15.3, 5.75), "F4": (18.3, 5.75),
+            "D5": (22.0, 5.75), "R12": (2.6, 7.75), "R13": (7.6, 7.75), "R14": (12.6, 7.75), "JP2": None, "J6": None}
+    for ref, where in refs.items():
+        t = board.FindFootprintByReference(ref).Reference()
+        if where is None:
+            t.SetVisible(False)
+            continue
+        t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.8), pcbnew.FromMM(0.8)))
+        t.SetTextThickness(pcbnew.FromMM(0.15))
+        t.SetTextAngleDegrees(0)
+        t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(ORIGIN[0] + ox + where[0]), pcbnew.FromMM(ORIGIN[1] + oy + where[1])))

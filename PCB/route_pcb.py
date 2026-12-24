@@ -80,8 +80,13 @@ def main():
         # ROUTE_TIMEOUT s and kill the whole process tree (the Windows java launcher leaves a child running).
         logf = pcb.with_name(f"{pcb.stem}_route_{run}.log")
         with open(logf, "w", encoding="utf-8", errors="replace") as lf:
+            # Freerouting 2.1 ignores -mp and never stops while a connection stays open; its job timeout does
+            # end the job AND write the SES. The optimizer pass is off: it costs most of the time, gains little.
+            jt = max(60, int(os.environ.get("ROUTE_TIMEOUT", "300")) - 40)
             p = subprocess.Popen(["java", "-Xmx3g", "-jar", str(JAR), "-de", str(one), "-do", str(ses_try),
-                                  "-mp", "20", "--gui.enabled=false"], stdout=lf, stderr=subprocess.STDOUT)
+                                  "--router.max_passes=200", f"--router.optimizer.enabled={os.environ.get('ROUTE_OPTIMIZE', '0') == '1'}".lower(),
+                                  f"--router.job_timeout=00:{jt // 60:02d}:{jt % 60:02d}", "--gui.enabled=false"],
+                                 stdout=lf, stderr=subprocess.STDOUT)
             try:
                 p.wait(timeout=int(os.environ.get("ROUTE_TIMEOUT", "300")))
             except subprocess.TimeoutExpired:

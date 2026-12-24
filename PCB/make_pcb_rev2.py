@@ -13,10 +13,10 @@ from pathlib import Path
 import pcbnew
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "receiver_rev2"
+OUT = HERE / "receiver_rev21"          # rev 2.1; rev 2 stays in receiver_rev2/ (git 7a71a60)
 JM = HERE / "lib" / "Jenix_Modules.pretty"
 STD = Path(r"C:/Program Files/KiCad/10.0/share/kicad/footprints")
-W, H = 64.0, 66.6                      # right / bottom edge (mm): + spare IO / RS485 section along the bottom
+W, H = 64.0, 62.6                      # right / bottom edge (mm): + spare IO / RS485 section along the bottom
 X0 = 6.0                               # left edge: the WROOM-02 antenna (x 0..6) hangs out past the board (Espressif layout)
 ORIGIN = (40.0, 40.0)                  # keep the board on the KiCad sheet
 
@@ -41,23 +41,23 @@ PLACE = {
     "SW1": ("Button_Switch_THT", "SW_PUSH_6mm", 28.5, 3.0, 0, False),
     "D3": ("LED_THT", "LED_D3.0mm", 39.5, 4.5, 0, False),
     "J2": ("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", W - 9.0, 4.0, -90, False),   # RF module, far end
-    "C3": (*C1206, 49.0, 8.8, 0, False), "C4": (*C1206, 54.0, 8.8, 0, False),
-    "J3": ("Connector_Audio", "Jack_3.5mm_PJ320D_Horizontal", W - 8.4, 15.6, 180, False),
+    "C3": (*C1206, 46.3, 9.0, 90, False), "C4": (*C1206, 49.3, 9.0, 90, False),
+    "J3": ("TerminalBlock_Phoenix", "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal", W - 6.0, 10.5, -90, False),   # SIREN OUT
     "K1": ("Relay_THT", "Relay_SPDT_SANYOU_SRD_Series_Form_C", W - 19.5, 28.9, 0, False),
     "J1": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 60.5, 40.5, -90, False),   # 5V DC IN, right side
     "F1": (JM, "PTC_Radial_P5.08mm", 47.0, 40.5, 0, False),    # right at J1: input fused at the connector
     "C1": ("Capacitor_THT", "CP_Radial_D6.3mm_P2.50mm", 29.4, 40.0, 0, False),
     "F2": (JM, "PTC_Radial_P5.08mm", 36.2, 40.5, 0, False),
-    "D2": ("Diode_SMD", "D_SMB_Handsoldering", 18.0, 40.8, 0, False),   # TVS after F1 (reverse polarity: conducts, F1 trips)
+    "D2": ("Diode_SMD", "D_SMB_Handsoldering", 19.5, 40.8, 0, False),   # TVS after F1 (reverse polarity: conducts, F1 trips)
     "H1": ("MountingHole", "MountingHole_3.2mm_M3", 22.0, 3.5, 0, False),   # top, between BOOT pins and button
     "H2": ("MountingHole", "MountingHole_3.2mm_M3", W - 3.5, 3.5, 0, False),
-    "H3": ("MountingHole", "MountingHole_3.2mm_M3", X0 + 3.5, 40.3, 0, False),   # left, above J7
-    "J7": ("Connector_PinHeader_2.54mm", "PinHeader_1x08_P2.54mm_Vertical", 9.5, 46.2, 0, False),   # spare IO, left edge
+    "H3": ("MountingHole", "MountingHole_3.2mm_M3", X0 + 3.5, 37.4, 0, False),   # left, above J7
+    "J7": ("Connector_PinHeader_2.54mm", "PinHeader_1x08_P2.54mm_Vertical", 9.5, 43.0, 0, False),   # spare IO, left edge
     "H4": ("MountingHole", "MountingHole_3.2mm_M3", W - 3.5, H - 3.5, 0, False),
 }
 import jenix_blocks
-RS485_AT = (15.6, 44.6)                  # top-left of the RS485 box
-PLACE.update(jenix_blocks.rs485_layout(*RS485_AT))
+RS485_AT = (15.0, H - 11.4)            # RS485 strip along the bottom edge (rev 2.1)                  # top-left of the RS485 box
+PLACE.update(jenix_blocks.rs485_strip_layout(*RS485_AT))
 import json
 for ref, v in json.loads(os.environ.get("PLACE_JSON", "{}")).items():     # layout experiments: {"R1": [x, y, rot]}
     lib, name, *_rest = PLACE[ref]
@@ -192,9 +192,9 @@ def main():
         silk(board, txt, x, y - 2.1, 0.8)
     # reference labels where they do not sit on pads or other parts (x, y, angle; None = hidden)
     REF_AT = {"R5": (28.0, 10.4, 0), "C8": (31.0, 10.4, 0), "R6": (34.0, 10.4, 0), "R7": (37.0, 10.4, 0),
-              "R8": (40.0, 10.4, 0), "R1": (43.0, 10.4, 0), "R2": (46.0, 10.4, 0), "R4": (36.0, 18.4, 0),
+              "R8": (40.0, 10.4, 0), "R1": (43.0, 10.4, 0), "R2": (46.0, 17.5, 0), "R4": (36.0, 18.4, 0),
               "R3": (38.5, 22.5, 90), "U2": (30.2, 21.0, 0), "Q1": (40.2, 36.0, 0), "D4": (40.2, 26.3, 0),
-              "C3": (49.0, 6.6, 0), "C4": (54.0, 6.6, 0), "C5": (28.0, 32.3, 0), "J1": None, "J3": None}
+              "C3": (44.6, 9.0, 90), "C4": (51.0, 9.0, 90), "C5": (28.0, 32.3, 0), "J1": None, "J3": None}
     for ref, where in REF_AT.items():
         t = board.FindFootprintByReference(ref).Reference()
         if where is None:
@@ -218,18 +218,21 @@ def main():
     sw.SetVisible(False)
     silk(board, "RESET", sx, sy, 0.8)
     silk(board, "LED", 40.8, 8.6, 0.8)
-    silk(board, "J3 5V OUT", W - 3.8, 8.7, 0.8)
+    silk(board, "SIREN OUT", 48.6, 16.2, 0.8, pcbnew.F_SilkS, 90)
+    for num, txt in [("1", "+"), ("2", "-")]:
+        x, y = pad_xy(board, "J3", num)
+        silk(board, txt, W - 6.0, y + (-3.9 if num == "1" else 3.9), 1.2)
     for num, txt in [("1", "3V3"), ("2", "IO1"), ("3", "IO3"), ("4", "IO19"), ("5", "IO18"), ("6", "IO10"), ("7", "IO6"), ("8", "GND")]:
         x, y = pad_xy(board, "J7", num)
         silk(board, txt, x + 3.0, y, 0.8)
-    silk(board, "SPARE IO J7", X0 + 0.9, 55.1, 0.8, pcbnew.F_SilkS, 90)
+    silk(board, "SPARE IO J7", X0 + 0.9, 51.9, 0.8, pcbnew.F_SilkS, 90)
     for r in ("J4", "J5", "J8"):                      # pins are labelled; refs would sit on the pads
         board.FindFootprintByReference(r).Reference().SetVisible(False)
     board.FindFootprintByReference("J7").Reference().SetVisible(False)
-    jenix_blocks.rs485_silk(board, seg, silk, *RS485_AT, pcbnew.F_SilkS)
+    jenix_blocks.rs485_strip_silk(board, seg, silk, *RS485_AT, pcbnew.F_SilkS)
     # board name on the back, under the module (no THT pads there)
     silk(board, "Jenix SmartCall RF Receiver", 11.0, 22.0, 1.0, pcbnew.B_SilkS, 90)
-    silk(board, "JNX-RFNC rev 2  433MHz RX", 13.5, 22.0, 0.9, pcbnew.B_SilkS, 90)
+    silk(board, "JNX-RFNC rev 2.1  433MHz RX", 13.5, 22.0, 0.9, pcbnew.B_SilkS, 90)
     silk(board, "S/N ______  QC ___", 16.0, 22.0, 0.9, pcbnew.B_SilkS, 90)
 
     OUT.mkdir(exist_ok=True)

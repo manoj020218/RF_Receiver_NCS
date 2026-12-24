@@ -21,7 +21,7 @@ import pcbnew
 HERE = Path(__file__).resolve().parent
 OUT = HERE / os.environ.get("BOARD_DIR", "receiver_rev1")
 CLI = r"C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
-NAME = {"receiver_rev2": "JNX-RFNC_rev2"}.get(OUT.name, "JNX-RFNC_rev1")
+NAME = {"receiver_rev2": "JNX-RFNC_rev2", "receiver_rev21": "JNX-RFNC_rev2.1"}.get(OUT.name, "JNX-RFNC_rev1")
 
 
 def run(*args):

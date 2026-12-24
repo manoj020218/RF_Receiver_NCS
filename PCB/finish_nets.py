@@ -3,7 +3,8 @@
 Step 1 (KiCad python):  finish_nets.py export  NET1 NET2 ...   -> obstacles.json (zones removed first)
 Step 2 (system python): finish_nets.py route                    -> paths.json      (needs numpy + PIL)
 Step 3 (KiCad python):  finish_nets.py apply                    -> tracks/vias added to the board
-Then run pour_gnd.py and DRC as usual. BOARD_DIR selects the board (default receiver_rev2).
+Then run pour_gnd.py and DRC as usual. BOARD_DIR selects the board (default receiver_rev21). Nets are routed in the
+given order; each new path blocks the later ones.
 
 Every copper item of another net is drawn on a grid grown by (its clearance + half the new track width);
 the path may run on F.Cu / B.Cu and change layer with a via where both layers are free for the via.
@@ -16,12 +17,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / os.environ.get("BOARD_DIR", "receiver_rev2")
+OUT = HERE / os.environ.get("BOARD_DIR", "receiver_rev21")
 PCB = OUT / f"{OUT.name}.kicad_pcb"
 JOBS = OUT / "finish_obstacles.json"
 PATHS = OUT / "finish_paths.json"
 TRACK, VIA, VIA_DRILL = 0.4, 1.1, 0.6        # Signal class
-CLEAR = 0.4                                   # Default class (power, relay, no-net pads)
+CLEAR = float(os.environ.get("FINISH_CLEAR", "0.4"))   # Default class gap (power, relay, no-net pads)
 SIG_CLEAR = 0.25                              # Signal class to Signal class
 SIGNAL_NETS = ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN",
                "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3")   # same list as make_pcb_rev2.SIGNAL_NETS
@@ -31,10 +32,13 @@ GRID = 0.1                                    # mm
 def export(nets):
     import pcbnew
     board = pcbnew.LoadBoard(str(PCB))
-    for z in [z for z in board.Zones() if not z.GetIsRuleArea()]:
-        board.Remove(z)
-    board.Save(str(PCB))
-    bb = board.GetBoardEdgesBoundingBox()
+    bb = board.GetBoardEdgesBoundingBox()            # read before any Remove(): KiCad 10's SWIG objects go stale after it
+    pours = [z for z in board.Zones() if not z.GetIsRuleArea()]
+    if pours:
+        for z in pours:
+            board.Remove(z)
+        board.Save(str(PCB))
+        board = pcbnew.LoadBoard(str(PCB))
     org = (pcbnew.ToMM(bb.GetX()), pcbnew.ToMM(bb.GetY()))
     size = (pcbnew.ToMM(bb.GetWidth()), pcbnew.ToMM(bb.GetHeight()))
     layers = {"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}
@@ -49,6 +53,7 @@ def export(nets):
         return out
 
     items = [p for fp in board.GetFootprints() for p in fp.Pads()] + list(board.GetTracks())
+    def sig(name): return any(fnmatch.fnmatch(name, p) for p in SIGNAL_NETS)
     job = {"origin": org, "size": size, "nets": {}, "obst": {}}
     for want in nets:
         code = board.GetNetsByName()[want].GetNetCode()
@@ -61,9 +66,17 @@ def export(nets):
                 if it.GetNetCode() == code:
                     job["nets"][want][L] += polys(it, lid, 0.0)
                 else:
-                    cl = SIG_CLEAR if any(fnmatch.fnmatch(it.GetNetname(), p) for p in SIGNAL_NETS) else CLEAR
-                    job["obst"][want][L]["track"] += polys(it, lid, cl + TRACK / 2 + 0.02)
-                    job["obst"][want][L]["via"] += polys(it, lid, cl + VIA / 2 + 0.02)
+                    cl = SIG_CLEAR if (sig(it.GetNetname()) and sig(want)) else CLEAR      # the larger of the two classes
+                    job["obst"][want][L]["track"] += polys(it, lid, cl + TRACK / 2 + 0.07)
+                    job["obst"][want][L]["via"] += polys(it, lid, cl + VIA / 2 + 0.07)
+        # keep-out rule areas (e.g. a temporary "TEMP_KEEPOUT" to steer a path) block tracks and vias on their layers
+        for z in [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowTracks()]:
+            o = z.Outline().Outline(0)
+            pts = [(pcbnew.ToMM(o.CPoint(k).x) - org[0], pcbnew.ToMM(o.CPoint(k).y) - org[1]) for k in range(o.PointCount())]
+            for L, lid in layers.items():
+                if z.IsOnLayer(lid):
+                    job["obst"][want][L]["track"].append(pts)
+                    job["obst"][want][L]["via"].append(pts)
         # holes block vias on both layers (hole-to-hole)
         for p in [p for fp in board.GetFootprints() for p in fp.Pads() if p.HasHole()]:
             ps = pcbnew.SHAPE_POLY_SET()
@@ -95,10 +108,21 @@ def route():
         return a
 
     result = {}
+    # copper added for earlier nets in this run blocks the later ones (nets are routed one after another)
+    taken = {L: np.zeros((ny, nx), dtype=bool) for L in "FB"}
+    vtaken = np.zeros((ny, nx), dtype=bool)
+
+    def stamp(arr, y, x, r_mm):
+        r = int(r_mm / GRID + 0.999)
+        yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
+        disk = yy * yy + xx * xx <= r * r
+        y0, y1, x0, x1 = max(0, y - r), min(ny, y + r + 1), max(0, x - r), min(nx, x + r + 1)
+        arr[y0:y1, x0:x1] |= disk[y0 - y + r:y1 - y + r, x0 - x + r:x1 - x + r]
+
     for net, mine in job["nets"].items():
         ob = job["obst"][net]
-        block = {L: raster(ob[L]["track"]) for L in "FB"}
-        vblock = raster(ob["F"]["via"]) | raster(ob["B"]["via"])
+        block = {L: raster(ob[L]["track"]) | taken[L] for L in "FB"}
+        vblock = raster(ob["F"]["via"]) | raster(ob["B"]["via"]) | vtaken
         for a in list(block.values()) + [vblock]:
             a[:edge, :] = a[-edge:, :] = True
             a[:, :edge] = a[:, -edge:] = True
@@ -178,6 +202,14 @@ def route():
             seen[seen == target] = 1
             for l, y, x in pts:
                 seen[l, y, x] = 1
+            for i, (l, y, x) in enumerate(pts):
+                L = "FB"[l]
+                stamp(taken[L], y, x, TRACK + CLEAR + 0.07)               # new track vs a later new track
+                stamp(vtaken, y, x, TRACK / 2 + CLEAR + VIA / 2 + 0.07)   # vs a later new via
+                if i and pts[i - 1][0] != l:                              # a via here: blocks both layers
+                    for LL in "FB":
+                        stamp(taken[LL], y, x, VIA / 2 + CLEAR + TRACK / 2 + 0.07)
+                    stamp(vtaken, y, x, VIA + CLEAR + 0.07)
         result[net] = paths
         print(net, "routed", sum(len(p) for p in paths), "grid steps")
     PATHS.write_text(json.dumps({"origin": job["origin"], "paths": result}), encoding="utf-8")
