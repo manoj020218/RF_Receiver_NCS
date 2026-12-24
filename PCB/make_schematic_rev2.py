@@ -172,12 +172,14 @@ power(c7["2"], "GND")
 text("EN: R5 10k + C8 1uF = clean start (Espressif). IO9 / IO8 / IO2 strapping pins held HIGH by R6-R8 = normal boot.", 10 * G, 56 * G)
 
 # ---------------- TTL flashing header ----------------
-j5 = place("Connector_Generic:Conn_01x02", "J5", "BOOT (EN / IO9)", 12 * G, 62 * G, "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
-connect(j5, {"1": "EN", "2": "IO9_BOOT"})
+j5 = place("Connector_Generic:Conn_01x02", "J5", "RESET (EN / GND)", 12 * G, 62 * G, "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
+connect(j5, {"1": "EN", "2": "GND"})
+j8 = place("Connector_Generic:Conn_01x02", "J8", "BOOT (IO9 / GND)", 24 * G, 62 * G, "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
+connect(j8, {"1": "IO9_BOOT", "2": "GND"})
 j4 = place("Connector_Generic:Conn_01x04", "J4", "PROG (USB-TTL)", 12 * G, 70 * G, "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
 connect(j4, {"1": "GND", "2": "U0TXD", "3": "U0RXD", "4": "+5V"})
-text("J4 USB-TTL: 1 GND, 2 TX (to adapter RX), 3 RX (to adapter TX), 4 5V (adapter 5V; leave DC IN off). J5: 1 EN, 2 IO9.", 4 * G, 78 * G)
-text("J5 and J4 sit in one line, 2.54 mm apart: IO9 next to GND. Flash: jumper IO9-GND, touch EN to GND once, flash, remove jumper, touch EN.", 4 * G, 80 * G)
+text("J4 USB-TTL: 1 GND, 2 TX (to adapter RX), 3 RX (to adapter TX), 4 5V (adapter 5V; leave DC IN off). J5: EN + GND. J8: IO9 + GND.", 4 * G, 78 * G)
+text("Flash: jumper cap on J8 (IO9-GND), short J5 (EN-GND) once, flash, remove the J8 cap, short J5 once more. Each pair has its own GND.", 4 * G, 80 * G)
 
 # ---------------- 3.3 V regulator ----------------
 u2 = place("Regulator_Linear:AP1117-15", "U2", "AMS1117-3.3", 34 * G, 66 * G, "Package_TO_SOT_SMD:SOT-223-3_TabPin2", fields_dy=(-5.08, 5.08))
@@ -250,22 +252,20 @@ pwr_count[0] += 1
 place("power:PWR_FLAG", f"#FLG0{pwr_count[0]:02d}", "PWR_FLAG", j1["2"][0] - 2.54, j1["2"][1] + 2 * G, fields_dy=(1.27, 2.54))
 f1 = place("Device:Polyfuse", "F1", "PTC 1.5A", 72 * G, 76 * G, FP + "PTC_Radial_P5.08mm", fx=3.81)
 label(f1["1"], "VIN_RAW")
-label(f1["2"], "VIN_F")
-d1 = place("Device:D_Schottky", "D1", "SS34", 80 * G, 76 * G, "Diode_SMD:D_SMA_Handsoldering")
-label(d1["2"], "VIN_F")
-power(d1["1"], "+5V")
-flag(d1["1"])
+power(f1["2"], "+5V")
+flag(f1["2"])
+# no series diode (an SS34 drops 0.3-0.45 V): reverse polarity -> D2 TVS conducts forward -> F1 PTC trips, resets itself
 d2 = place("Device:D_Zener", "D2", "SMBJ6.0A", 90 * G, 78 * G, "Diode_SMD:D_SMB_Handsoldering", fields_dy=(-3.81, 3.81))
 power(d2["1"], "+5V")
 power(d2["2"], "GND")
 c1 = place("Device:C_Polarized", "C1", "220uF 16V", 98 * G, 78 * G, "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm", fx=3.81)
 power(c1["1"], "+5V")
 power(c1["2"], "GND")
-text("DC 5 V (adaptor, 1 A) -> F1 PTC -> D1 SS34 -> +5V; D2 TVS, C1 220uF bulk.", 60 * G, 90 * G)
+text("DC 5 V (adaptor, 1 A) -> F1 PTC -> +5V (no diode drop). D2 TVS: surge clamp + reverse polarity (conducts, F1 trips). C1 220uF bulk.", 60 * G, 90 * G)
 
 # ---------------- spare IO + RS485 (owner 2026-12-23) ----------------
 j7 = place("Connector_Generic:Conn_01x08", "J7", "SPARE IO", 140 * G, 62 * G, "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical")
-connect(j7, {"1": "+3V3", "2": "IO1", "3": "IO3", "4": "IO6", "5": "IO10", "6": "IO18", "7": "IO19", "8": "GND"})
+connect(j7, {"1": "+3V3", "2": "IO1", "3": "IO3", "4": "IO19", "5": "IO18", "6": "IO10", "7": "IO6", "8": "GND"})   # module pin order: no crossings
 text("J7 spare IO of the WROOM-02 (3.3 V only, no protection): IO1 IO3 IO6 IO10 IO18 IO19. IO18/19 = USB D-/D+ (free: flashing is by UART).", 128 * G, 76 * G)
 import jenix_blocks
 jenix_blocks.rs485_schematic(dict(place=place, label=label, power=power, text=text), 104 * G, 104 * G, tx="IO1", rx="IO10", de="IO6")
@@ -301,11 +301,11 @@ sig = next((c for c in classes if c.get("name") == "Signal"), None)
 if sig is None:
     sig = {"name": "Signal", "priority": 0}
     classes.append(sig)
-sig.update({"clearance": 0.3, "track_width": 0.5, "via_diameter": 1.2, "via_drill": 0.6})       # thin MCU lines only (module pads 1.5 mm pitch)
+sig.update({"clearance": 0.25, "track_width": 0.4, "via_diameter": 1.1, "via_drill": 0.6})       # thin MCU lines only (module pads 1.5 mm pitch)
 pj["net_settings"]["netclass_patterns"] = [{"netclass": "Signal", "pattern": p} for p in
     ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN", "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3")]
 pj.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rules", {}).update(
-    {"min_clearance": 0.3, "min_track_width": 0.5})
+    {"min_clearance": 0.25, "min_track_width": 0.4})
 pro.write_text(json.dumps(pj, indent=2) + "\n", encoding="utf-8")
 (OUT / "sym-lib-table").write_text('(sym_lib_table\n  (version 7)\n  (lib (name "Jenix_Modules")(type "KiCad")(uri "${KIPRJMOD}/../lib/Jenix_Modules.kicad_sym")(options "")(descr "Jenix modules"))\n)\n', encoding="utf-8")
 (OUT / "fp-lib-table").write_text('(fp_lib_table\n  (version 7)\n  (lib (name "Jenix_Modules")(type "KiCad")(uri "${KIPRJMOD}/../lib/Jenix_Modules.pretty")(options "")(descr "Jenix modules"))\n)\n', encoding="utf-8")

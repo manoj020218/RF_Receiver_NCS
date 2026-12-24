@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "receiver_rev2"
 JM = HERE / "lib" / "Jenix_Modules.pretty"
 STD = Path(r"C:/Program Files/KiCad/10.0/share/kicad/footprints")
-W, H = 64.0, 66.6                      # board (mm): + spare IO / RS485 section along the bottom
+W, H = 64.0, 66.6                      # right / bottom edge (mm): + spare IO / RS485 section along the bottom
+X0 = 6.0                               # left edge: the WROOM-02 antenna (x 0..6) hangs out past the board (Espressif layout)
 ORIGIN = (40.0, 40.0)                  # keep the board on the KiCad sheet
 
 R1206 = ("Resistor_SMD", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder")
@@ -24,15 +25,16 @@ C1206 = ("Capacitor_SMD", "C_1206_3216Metric_Pad1.33x1.80mm_HandSolder")
 CP5 = ("Capacitor_THT", "CP_Radial_D5.0mm_P2.00mm")
 # ref: (library, footprint, x, y (footprint origin, mm), rotation, bottom side)
 PLACE = {
-    "U1": (JM, "ESP32-C3-WROOM-02_NoVias", 13.1, 22.0, 90, False),     # antenna end flush with the LEFT edge
-    "J5": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 22.8, 9.5, 0, False),   # EN, IO9
-    "J4": ("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", 22.8, 14.58, 0, False),  # GND TX RX 5V (IO9-GND = one jumper)
+    "U1": (JM, "ESP32-C3-WROOM-02_NoVias", 13.1, 22.0, 90, False),     # antenna overhangs the LEFT edge (x 0..6)
+    "J4": ("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", 23.2, 9.5, 0, False),   # PROG: GND TX RX 5V
+    "J5": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 8.0, 3.0, 90, False),   # EN + GND (reset), top-left
+    "J8": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 14.2, 3.0, 90, False),  # IO9 + GND (boot jumper), top-left
     # one row of 1206 parts under the button (standing, 3 mm apart)
     "R5": (*R1206, 28.0, 14.0, 90, False), "C8": (*C1206, 31.0, 14.0, 90, False), "R6": (*R1206, 34.0, 14.0, 90, False),
     "R7": (*R1206, 37.0, 14.0, 90, False), "R8": (*R1206, 40.0, 14.0, 90, False), "R1": (*R1206, 43.0, 14.0, 90, False),
     "R2": (*R1206, 46.0, 14.0, 90, False), 
     "U2": ("Package_TO_SOT_SMD", "SOT-223-3_TabPin2", 31.0, 21.0, 0, False),
-    "C5": (*CP5, 27.6, 28.5, 0, False), "C6": (*CP5, 33.5, 28.5, 0, False),
+    "C5": (*CP5, 28.0, 28.5, 0, False), "C6": (*CP5, 33.5, 28.5, 0, False),
     "R3": (*R1206, 37.0, 22.5, 90, False), "R4": (*R1206, 39.6, 18.4, 0, False), "C7": (*C1206, 23.5, 27.5, 90, False),
     "Q1": ("Package_TO_SOT_THT", "TO-92_Inline_Wide", 40.2, 33.5, 90, False),
     "D4": ("Diode_SMD", "D_SOD-123", 40.2, 23.0, 90, False),
@@ -42,15 +44,14 @@ PLACE = {
     "C3": (*C1206, 49.0, 8.8, 0, False), "C4": (*C1206, 54.0, 8.8, 0, False),
     "J3": ("Connector_Audio", "Jack_3.5mm_PJ320D_Horizontal", W - 8.4, 15.6, 180, False),
     "K1": ("Relay_THT", "Relay_SPDT_SANYOU_SRD_Series_Form_C", W - 19.5, 28.9, 0, False),
-    "J1": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 12.0, 41.0, -90, False),
-    "F1": (JM, "PTC_Radial_P5.08mm", 15.8, 41.0, 0, False),
-    "D1": ("Diode_SMD", "D_SMA_Handsoldering", 24.9, 38.8, 90, False),
+    "J1": ("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 60.5, 40.5, -90, False),   # 5V DC IN, right side
+    "F1": (JM, "PTC_Radial_P5.08mm", 47.0, 40.5, 0, False),    # right at J1: input fused at the connector
     "C1": ("Capacitor_THT", "CP_Radial_D6.3mm_P2.50mm", 29.4, 40.0, 0, False),
     "F2": (JM, "PTC_Radial_P5.08mm", 36.2, 40.5, 0, False),
-    "D2": ("Diode_SMD", "D_SMB_Handsoldering", 49.0, 40.8, 0, False),
-    "H1": ("MountingHole", "MountingHole_3.2mm_M3", 3.5, 3.5, 0, False),
+    "D2": ("Diode_SMD", "D_SMB_Handsoldering", 18.0, 40.8, 0, False),   # TVS after F1 (reverse polarity: conducts, F1 trips)
+    "H1": ("MountingHole", "MountingHole_3.2mm_M3", 22.0, 3.5, 0, False),   # top, between BOOT pins and button
     "H2": ("MountingHole", "MountingHole_3.2mm_M3", W - 3.5, 3.5, 0, False),
-    "H3": ("MountingHole", "MountingHole_3.2mm_M3", 3.5, H - 3.5, 0, False),
+    "H3": ("MountingHole", "MountingHole_3.2mm_M3", X0 + 3.5, 40.3, 0, False),   # left, above J7
     "J7": ("Connector_PinHeader_2.54mm", "PinHeader_1x08_P2.54mm_Vertical", 9.5, 46.2, 0, False),   # spare IO, left edge
     "H4": ("MountingHole", "MountingHole_3.2mm_M3", W - 3.5, H - 3.5, 0, False),
 }
@@ -135,18 +136,18 @@ def main():
     board = pcbnew.BOARD()
     ds = board.GetDesignSettings()
     ds.SetCopperLayerCount(2)
-    ds.m_TrackMinWidth = mm(0.5)
+    ds.m_TrackMinWidth = mm(0.4)
     ds.m_MinClearance = mm(0.4)
     nc = ds.m_NetSettings.GetDefaultNetclass()
     nc.SetTrackWidth(mm(0.8))
     nc.SetClearance(mm(0.4))
     nc.SetViaDiameter(mm(1.2))
     nc.SetViaDrill(mm(0.6))
-    ds.m_MinClearance = mm(0.3)
+    ds.m_MinClearance = mm(0.25)
     sig = pcbnew.NETCLASS("Signal")             # thin MCU lines: the module pads are at 1.5 mm pitch
-    sig.SetTrackWidth(mm(0.5))
-    sig.SetClearance(mm(0.3))
-    sig.SetViaDiameter(mm(1.2))
+    sig.SetTrackWidth(mm(0.4))
+    sig.SetClearance(mm(0.25))
+    sig.SetViaDiameter(mm(1.1))
     sig.SetViaDrill(mm(0.6))
     sig.SetPriority(0)
     ds.m_NetSettings.SetNetclass("Signal", sig)
@@ -183,7 +184,7 @@ def main():
         else:
             fp.Value().SetVisible(False)          # values go in the BOM; the silkscreen keeps the references
 
-    for a, b in [((0, 0), (W, 0)), ((W, 0), (W, H)), ((W, H), (0, H)), ((0, H), (0, 0))]:
+    for a, b in [((X0, 0), (W, 0)), ((W, 0), (W, H)), ((W, H), (X0, H)), ((X0, H), (X0, 0))]:
         seg(board, pcbnew.Edge_Cuts, a, b, 0.1)
 
     for num, txt in [("1", "VDD"), ("2", "DAT"), ("3", "DAT"), ("4", "GND")]:
@@ -193,7 +194,7 @@ def main():
     REF_AT = {"R5": (28.0, 10.4, 0), "C8": (31.0, 10.4, 0), "R6": (34.0, 10.4, 0), "R7": (37.0, 10.4, 0),
               "R8": (40.0, 10.4, 0), "R1": (43.0, 10.4, 0), "R2": (46.0, 10.4, 0), "R4": (36.0, 18.4, 0),
               "R3": (38.5, 22.5, 90), "U2": (30.2, 21.0, 0), "Q1": (40.2, 36.0, 0), "D4": (40.2, 26.3, 0),
-              "D1": (24.9, 33.4, 0), "C3": (49.0, 6.6, 0), "C4": (54.0, 6.6, 0), "J1": None, "J3": None}
+              "C3": (49.0, 6.6, 0), "C4": (54.0, 6.6, 0), "C5": (28.0, 32.3, 0), "J1": None, "J3": None}
     for ref, where in REF_AT.items():
         t = board.FindFootprintByReference(ref).Reference()
         if where is None:
@@ -203,20 +204,26 @@ def main():
         t.SetTextThickness(mm(0.15))
         t.SetPosition(at(where[0], where[1]))
         t.SetTextAngleDegrees(where[2])
-    for ref, num, txt in [("J5", "1", "EN"), ("J5", "2", "IO9"), ("J4", "1", "GND"), ("J4", "2", "TX"), ("J4", "3", "RX"), ("J4", "4", "5V")]:
+    for ref, num, txt in [("J4", "1", "GND"), ("J4", "2", "TX"), ("J4", "3", "RX"), ("J4", "4", "5V")]:
         x, y = pad_xy(board, ref, num)
-        silk(board, txt, x + 2.6, y, 0.8)
+        silk(board, txt, x + 2.2, y, 0.8)
     for num, txt in [("1", "+5V"), ("2", "GND")]:
         x, y = pad_xy(board, "J1", num)
         silk(board, txt, x, y - 2.2, 0.8)
-    silk(board, "RESET", 23.0, 5.5, 0.8)
+    for ref, num, txt in [("J5", "1", "EN"), ("J5", "2", "GND"), ("J8", "1", "IO9"), ("J8", "2", "GND")]:
+        x, y = pad_xy(board, ref, num)
+        silk(board, txt, x, y + 2.3, 0.8)
+    sw = board.FindFootprintByReference("SW1").Reference()      # name the button where its reference was
+    sx, sy = pcbnew.ToMM(sw.GetPosition().x) - ORIGIN[0], pcbnew.ToMM(sw.GetPosition().y) - ORIGIN[1]
+    sw.SetVisible(False)
+    silk(board, "RESET", sx, sy, 0.8)
     silk(board, "LED", 40.8, 8.6, 0.8)
     silk(board, "J3 5V OUT", W - 3.8, 8.7, 0.8)
-    for num, txt in [("1", "3V3"), ("2", "IO1"), ("3", "IO3"), ("4", "IO6"), ("5", "IO10"), ("6", "IO18"), ("7", "IO19"), ("8", "GND")]:
+    for num, txt in [("1", "3V3"), ("2", "IO1"), ("3", "IO3"), ("4", "IO19"), ("5", "IO18"), ("6", "IO10"), ("7", "IO6"), ("8", "GND")]:
         x, y = pad_xy(board, "J7", num)
         silk(board, txt, x + 3.0, y, 0.8)
-    silk(board, "SPARE IO J7", 10.5, 43.6, 0.8)
-    for r in ("J4", "J5"):                      # pins are labelled; refs would sit on the pads
+    silk(board, "SPARE IO J7", X0 + 0.9, 55.1, 0.8, pcbnew.F_SilkS, 90)
+    for r in ("J4", "J5", "J8"):                      # pins are labelled; refs would sit on the pads
         board.FindFootprintByReference(r).Reference().SetVisible(False)
     board.FindFootprintByReference("J7").Reference().SetVisible(False)
     jenix_blocks.rs485_silk(board, seg, silk, *RS485_AT, pcbnew.F_SilkS)

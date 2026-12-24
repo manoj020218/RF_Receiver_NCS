@@ -68,7 +68,7 @@ def drop_dangling(board):
         removed += 1
 
 
-print("dangling track pieces removed:", drop_dangling(board))
+# stubs are removed after the pour, from KiCad's own DRC list (drop_dangling() breaks KiCad 10's track list)
 for z in [z for z in board.Zones() if not z.GetIsRuleArea()]:
     board.Delete(z)
 bb = board.GetBoardEdgesBoundingBox()
