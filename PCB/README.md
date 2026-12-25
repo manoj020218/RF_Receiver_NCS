@@ -44,6 +44,9 @@ DRC has 0 copper errors (only silkscreen notes).
 ## Rev 2.1 (JNX-RFNC rev 2.1) - 58 x 65.6 mm - for production (owner 2026-12-24)
 
 Same generators as rev 2, output in `receiver_rev21/` (fab: `receiver_rev21/fab/JNX-RFNC_rev2.1_gerber.zip`).
+BOM + pick-and-place for the SMT assembler: `receiver_rev21/fab/JNX-RFNC_rev2.1_BOM.csv` / `_CPL.csv`
+(`BOARD_DIR=receiver_rev21 python make_bom.py`). Column "Part rule": EXACT PART = no substitution, SPEC MUST MATCH =
+any brand meeting the note, GENERIC = any brand. Edit the notes in `make_bom.py` (NOTES), not in the CSV.
 Changes from rev 2 (everything else, incl. pins and firmware, is the same):
 - **SIREN OUT terminal** (J3, 2-pin 5.08 mm screw, right edge, "+" / "-") replaces the 3.5 mm jack:
   + = 5 V through the relay and F2 (0.5 A PTC), - = GND. A 5 V strobe / buzzer screws straight in.

@@ -1,0 +1,42 @@
+﻿Jenix JNX-RFNC_rev2.1 - BOM for assembly (per board). Part rule: EXACT PART = no substitution without asking Jenix; SPEC MUST MATCH = any brand meeting every value in the note; GENERIC = any brand.
+"General: resistors 1206 1% 1/4 W, MLCC X7R unless noted. DNP = do not place. Polarity (diodes, LEDs, electrolytics, ICs) as on the silkscreen. RS485 parts only for the RS485 variant."
+
+Item,Designators,Qty,Value,Package,Mount,Part rule,Spec / note for the assembler,Example part,Fit
+1,"C3, C7",2,100nF,C_1206_3216Metric_Pad1.33x1.80mm_HandSolder,SMT,GENERIC,MLCC 100 nF 1206 X7R 50 V.,,Fit
+2,C4,1,10uF,C_1206_3216Metric_Pad1.33x1.80mm_HandSolder,SMT,SPEC MUST MATCH,"MLCC 10 uF 1206, X5R or X7R, 16 V or higher.",,Fit
+3,C8,1,1uF,C_1206_3216Metric_Pad1.33x1.80mm_HandSolder,SMT,GENERIC,MLCC 1 uF 1206 X7R 25 V or higher.,,Fit
+4,C9,1,100nF,C_1206_3216Metric_Pad1.33x1.80mm_HandSolder,SMT,GENERIC,MLCC 100 nF 1206 X7R 50 V.,,RS485 variant only (else DNP)
+5,D2,1,SMBJ6.0A,D_SMB_Handsoldering,SMT,EXACT PART,"TVS unidirectional 6.0 V standoff, SMB, cathode band as on silkscreen.",SMBJ6.0A,Fit
+6,D4,1,1N4148W,D_SOD-123,SMT,SPEC MUST MATCH,"Switching diode, SOD-123 package (not SOD-323 1N4148WS). Cathode band as on silkscreen.",1N4148W,Fit
+7,D5,1,SM712,SOT-23,SMT,EXACT PART,"SM712 asymmetric RS485 TVS (-7 / +12 V), SOT-23, pin 3 = common. Not a generic SOT-23 TVS / ESD diode.",Semtech SM712.TCT,RS485 variant only (else DNP)
+8,D6,1,LED green 1206 (RX),LED_1206_3216Metric_Pad1.42x1.75mm_HandSolder,SMT,SPEC MUST MATCH,"LED GREEN 1206, 565-575 nm (yellow-green), Vf about 2.0-2.2 V. NOT 520-525 nm bright green (Vf about 3 V, too dim at 3.3 V). Cathode mark as on silkscreen.",,RS485 variant only (else DNP)
+9,D7,1,LED red 1206 (TX),LED_1206_3216Metric_Pad1.42x1.75mm_HandSolder,SMT,SPEC MUST MATCH,"LED RED 1206, 620-630 nm, Vf about 2.0 V. Cathode mark as on silkscreen.",,RS485 variant only (else DNP)
+10,"F3, F4",2,PTC 1206 50mA,Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder,SMT,SPEC MUST MATCH,"Resettable PTC fuse 1206, hold 0.05 A, Vmax at least 30 V (the bus +V may be wired to A/B by mistake). Confirm Vmax with the supplier before buying.",,RS485 variant only (else DNP)
+11,"R1, R4, R5, R6, R7, R8",6,10k,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 10k 1206, 1%, 1/4 W.",,Fit
+12,R2,1,330,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 330 1206, 1%, 1/4 W.",,Fit
+13,R3,1,1k,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 1k 1206, 1%, 1/4 W.",,Fit
+14,R11,1,10k,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 10k 1206, 1%, 1/4 W.",,RS485 variant only (else DNP)
+15,"R12, R13",2,680 (opt),R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,Bias resistor 680 R 1206. Fit ONLY on the board at the bus master end (order note); default DNP.,,DNP
+16,R14,1,120,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 120 R 1206 1% (terminator, used with jumper JP2).",,RS485 variant only (else DNP)
+17,"R15, R16",2,1k,R_1206_3216Metric_Pad1.30x1.75mm_HandSolder,SMT,GENERIC,"Resistor 1k 1206, 1%, 1/4 W.",,RS485 variant only (else DNP)
+18,U1,1,ESP32-C3-WROOM-02 (4MB),ESP32-C3-WROOM-02_NoVias,SMT,EXACT PART,"ESP32-C3-WROOM-02 with PCB antenna, 4 MB flash. Not the -02U (IPEX) version. Supplied blank: Jenix flashes the firmware after assembly. Keep the antenna end free of metal.",Espressif ESP32-C3-WROOM-02-N4,Fit
+19,U2,1,AMS1117-3.3,SOT-223-3_TabPin2,SMT,SPEC MUST MATCH,"3.3 V FIXED LDO, SOT-223, 1 A.",AMS1117-3.3,Fit
+20,U3,1,SP3485 / MAX3485 (3.3V),SOIC-8_3.9x4.9mm_P1.27mm,SMT,EXACT PART,"3.3 V RS485 transceiver, SOIC-8. Do NOT fit MAX485 / SP485 (5 V parts): they do not work at 3.3 V.",SP3485EN-L/TR or MAX3485ESA+,RS485 variant only (else DNP)
+21,C1,1,220uF 16V,CP_Radial_D6.3mm_P2.50mm,THT,SPEC MUST MATCH,"Aluminium electrolytic 220 uF 16 V or higher, 105 C, D6.3 mm, pitch 2.5 mm.",,Fit
+22,C5,1,10uF 16V,CP_Radial_D5.0mm_P2.00mm,THT,SPEC MUST MATCH,"Aluminium electrolytic 10 uF 16 V or higher, 105 C, D5 mm, pitch 2.0 mm.",,Fit
+23,C6,1,22uF 16V,CP_Radial_D5.0mm_P2.00mm,THT,SPEC MUST MATCH,"Aluminium electrolytic 22 uF 16 V or higher, 105 C, D5 mm, pitch 2.0 mm.",,Fit
+24,D3,1,LED 3mm,LED_D3.0mm,THT,GENERIC,"LED 3 mm THT, red diffused (status).",,Fit
+25,F1,1,PTC 1.5A,PTC_Radial_P5.08mm,THT,SPEC MUST MATCH,"PTC resettable fuse, radial 5.08 mm, hold 1.5 A, Vmax at least 16 V.",,Fit
+26,F2,1,PTC 0.5A,PTC_Radial_P5.08mm,THT,SPEC MUST MATCH,"PTC resettable fuse, radial 5.08 mm, hold 0.5 A, Vmax at least 16 V.",,Fit
+27,J1,1,DC 5V IN,PinHeader_1x02_P2.54mm_Vertical,THT,GENERIC,"2.54 mm male pin header 1x2, straight: 5 V power input.",,Fit
+28,J2,1,RF RX 433MHz (IPS300/RXB6),PinHeader_1x04_P2.54mm_Vertical,THT,GENERIC,"2.54 mm header 1x4 for the 433 MHz receiver module (IPS300 / RXB6, supplied by Jenix).",,Fit
+29,J3,1,SIREN OUT (+ / -),"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",THT,SPEC MUST MATCH,"Screw terminal 2 pin, 5.08 mm pitch, 300 V / 10 A class (KF128 / MKDS 1.5 equivalent), wire entry to the board edge.",,Fit
+30,J4,1,PROG (USB-TTL),PinHeader_1x04_P2.54mm_Vertical,THT,GENERIC,"2.54 mm male pin header, straight (programming / service).",,Fit
+31,J5,1,RESET (EN / GND),PinHeader_1x02_P2.54mm_Vertical,THT,GENERIC,"2.54 mm male pin header, straight (programming / service).",,Fit
+32,J6,1,RS485 A B GND,"TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",THT,SPEC MUST MATCH,"Screw terminal 3 pin, 5.08 mm pitch (KF128 / MKDS 1.5 equivalent), wire entry to the board edge.",,RS485 variant only (else DNP)
+33,J7,1,SPARE IO,PinHeader_1x08_P2.54mm_Vertical,THT,GENERIC,"2.54 mm male header 1x8, straight (spare IO).",,Fit
+34,J8,1,BOOT (IO9 / GND),PinHeader_1x02_P2.54mm_Vertical,THT,GENERIC,"2.54 mm male pin header, straight (programming / service).",,Fit
+35,JP2,1,120R TERM,PinHeader_1x02_P2.54mm_Vertical,THT,GENERIC,2.54 mm header 1x2 + one jumper shunt supplied loose (fit the shunt only on the last board of the bus).,,RS485 variant only (else DNP)
+36,K1,1,SRD-05VDC-SL-C,Relay_SPDT_SANYOU_SRD_Series_Form_C,THT,EXACT PART,"Relay 5 V coil, SPDT, Songle footprint.",SONGLE SRD-05VDC-SL-C,Fit
+37,Q1,1,S8050,TO-92_Inline_Wide,THT,SPEC MUST MATCH,"NPN 0.5 A, TO-92 with pinout E-B-C (flat face towards you, left to right). Check the pinout of the lot: C-B-E versions must not be used.",S8050 (E-B-C),Fit
+38,SW1,1,RESET 6x6,SW_PUSH_6mm,THT,GENERIC,"Tactile switch 6 x 6 mm THT, 4 pin.",,Fit
