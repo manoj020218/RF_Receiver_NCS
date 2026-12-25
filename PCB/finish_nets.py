@@ -25,7 +25,7 @@ TRACK, VIA, VIA_DRILL = 0.4, 1.1, 0.6        # Signal class
 CLEAR = float(os.environ.get("FINISH_CLEAR", "0.4"))   # Default class gap (power, relay, no-net pads)
 SIG_CLEAR = 0.25                              # Signal class to Signal class
 SIGNAL_NETS = ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN",
-               "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3")   # same list as make_pcb_rev2.SIGNAL_NETS
+               "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3", "/RS_LED_*")   # same list as make_pcb_rev2.SIGNAL_NETS
 GRID = 0.1                                    # mm
 
 

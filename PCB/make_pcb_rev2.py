@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "receiver_rev21"          # rev 2.1; rev 2 stays in receiver_rev2/ (git 7a71a60)
 JM = HERE / "lib" / "Jenix_Modules.pretty"
 STD = Path(r"C:/Program Files/KiCad/10.0/share/kicad/footprints")
-W, H = 64.0, 62.6                      # right / bottom edge (mm): + spare IO / RS485 section along the bottom
+W, H = 64.0, 65.6                      # right / bottom edge (mm): + spare IO / RS485 section along the bottom
 X0 = 6.0                               # left edge: the WROOM-02 antenna (x 0..6) hangs out past the board (Espressif layout)
 ORIGIN = (40.0, 40.0)                  # keep the board on the KiCad sheet
 
@@ -56,7 +56,7 @@ PLACE = {
     "H4": ("MountingHole", "MountingHole_3.2mm_M3", W - 3.5, H - 3.5, 0, False),
 }
 import jenix_blocks
-RS485_AT = (15.0, H - 11.4)            # RS485 strip along the bottom edge (rev 2.1)                  # top-left of the RS485 box
+RS485_AT = (15.0, H - jenix_blocks.RS485_STRIP[1])            # RS485 strip along the bottom edge (rev 2.1)                  # top-left of the RS485 box
 PLACE.update(jenix_blocks.rs485_strip_layout(*RS485_AT))
 import json
 for ref, v in json.loads(os.environ.get("PLACE_JSON", "{}")).items():     # layout experiments: {"R1": [x, y, rot]}
@@ -129,7 +129,7 @@ def keepout(board, x0, y0, x1, y1):
 
 
 SIGNAL_NETS = ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN",
-               "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3")
+               "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3", "/RS_LED_*")
 
 
 def main():

@@ -91,7 +91,11 @@ def main():
                 p.wait(timeout=int(os.environ.get("ROUTE_TIMEOUT", "300")))
             except subprocess.TimeoutExpired:
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
-                p.wait()
+                try:
+                    p.wait(timeout=30)
+                except subprocess.TimeoutExpired:     # 2026-12-25: a hung java survived taskkill /T for 10 h
+                    p.kill()
+                    p.wait(timeout=30)
         log = subprocess.CompletedProcess([], 0, logf.read_text(encoding="utf-8", errors="replace"), "")
         logf.unlink()
         if not ses_try.exists():

@@ -41,7 +41,7 @@ DRC has 0 copper errors (only silkscreen notes).
    beep on a meter and COM-NO not.
 4. **RF module:** pin 1 (square) = VDD. Hold the module over J2: its VDD pin must sit on the square pad.
 
-## Rev 2.1 (JNX-RFNC rev 2.1) - 58 x 62.6 mm - for production (owner 2026-12-24)
+## Rev 2.1 (JNX-RFNC rev 2.1) - 58 x 65.6 mm - for production (owner 2026-12-24)
 
 Same generators as rev 2, output in `receiver_rev21/` (fab: `receiver_rev21/fab/JNX-RFNC_rev2.1_gerber.zip`).
 Changes from rev 2 (everything else, incl. pins and firmware, is the same):
@@ -52,7 +52,19 @@ Changes from rev 2 (everything else, incl. pins and firmware, is the same):
   JP2 TERM, J6 screw terminal (GND B A) at the right end. RO goes straight to IO10 (no divider), DI = IO1,
   DE+/RE = IO6 (R11 pull-down = receive). **No jumper block**: with U3 not fitted IO1/IO10/IO6 are free on J7.
   Cheaper than the DIP MAX485 + 2 x SMAJ, and the PTCs survive 24 V wired to A or B by mistake.
-- Board 4 mm shorter (J7 and H3 moved up).
+- **RS485 link LEDs** in the strip (no GPIO used), fit together with U3:
+  D6 **RX green** (3V3 - R15 1k - LED - RO): lights while bus data arrives.
+  D7 **TX red** (DE - R16 1k - LED - GND): lights while this board answers.
+
+  | RX green | TX red | Meaning at site |
+  |---|---|---|
+  | off | off | no bus / master off / A-B open |
+  | blinking | blinking | **link OK** (polled and answering) |
+  | blinking | off | data arrives but this board never answers: address, baud, firmware |
+  | mostly solid | any | **A and B swapped** (idle bus reads inverted; bias is at the master) |
+
+  Use green parts with Vf about 2 V (570 nm, not 525 nm InGaN, which is dim at 3.3 V).
+- Board 1 mm shorter than rev 2 (J7 and H3 moved up, RS485 strip 14.4 mm with the LED row).
 - Reusable block: `lib/Jenix_Blocks.kicad_blocks/RS485_3V3_STRIP.kicad_block` (`jenix_blocks.rs485_3v3_schematic`,
   `rs485_strip_layout`, `rs485_strip_silk`; rebuild with `make_rs485_block.py` / `make_rs485_block.py pcb`).
 

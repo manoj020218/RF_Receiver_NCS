@@ -43,8 +43,8 @@ def schematic():
     exec(compile(code, "rs485_block", "exec"), {"__file__": str(HERE / "make_schematic_rev2.py"), "__name__": "rs485_block"})
     desc = {"description": "RS485 half duplex strip (like the sold TTL-RS485 modules): SP3485/MAX3485 3.3 V SOIC-8, RO/DI/DE "
                            "straight to the MCU (3.3 V), DE+/RE pull-down (R11), C9 100nF, F3/F4 PTC 1206 50mA in A/B, SM712 (D5), "
-                           "JP2 120R terminator, optional bias R12/R13 680R, 3-pin 5.08 mm screw terminal A B GND at the right end. "
-                           "Area 42.5 x 11.4 mm, terminal at the board edge.",
+                           "JP2 120R terminator, optional bias R12/R13 680R, D6 RX (green) / D7 TX (red) link LEDs, 3-pin 5.08 mm screw terminal "
+                           "A B GND at the right end. Area 42.5 x 14.0 mm, terminal at the board edge.",
             "keywords": "RS485 SP3485 MAX3485 SM712 Jenix half-duplex strip 3V3", "fields": {}}
     (BLK / f"{NAME}.json").write_text(json.dumps(desc if STRIP else {
         "description": "RS485 half duplex, MAX485 (DIP-8, 5 V). Jumper block JP1: on = RS485, off = MCU pins free for DI/DO. "
@@ -60,9 +60,9 @@ def layout():
     import pcbnew
     sys.path.insert(0, str(HERE))
     import jenix_blocks
-    if STRIP:      # make_pcb_rev2.RS485_AT = (15.0, H - 11.4), H = 62.6; + ORIGIN; title line 1.6 mm above the strip
+    if STRIP:      # make_pcb_rev2.RS485_AT = (15.0, H - strip height), H = 65.6; + ORIGIN; title line above the strip
         src = HERE / "receiver_rev21" / "receiver_rev21.kicad_pcb"
-        ox, oy = 15.0 + 40.0, 62.6 - 11.4 - 2.2 + 40.0
+        ox, oy = 15.0 + 40.0, 65.6 - jenix_blocks.RS485_STRIP[1] - 2.2 + 40.0
         w, h = jenix_blocks.RS485_STRIP[0], jenix_blocks.RS485_STRIP[1] + 2.2
         refs = jenix_blocks.RS485_3V3_REFS
     else:

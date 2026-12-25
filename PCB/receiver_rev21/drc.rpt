@@ -1,15 +1,15 @@
 ** Drc report for receiver_rev21.kicad_pcb **
-** Created on 2026-12-24T19:28:01 **
+** Created on 2026-12-24T20:08:49 **
 ** Report includes: Errors, Warnings **
 
 ** Found 2 DRC violations **
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
-    @(46.0000 mm, 102.6000 mm): Segment on Edge.Cuts
+    @(46.0000 mm, 105.6000 mm): Segment on Edge.Cuts
     @(39.8900 mm, 52.8900 mm): Segment of U1 on F.Silkscreen
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
-    @(46.0000 mm, 102.6000 mm): Segment on Edge.Cuts
+    @(46.0000 mm, 105.6000 mm): Segment on Edge.Cuts
     @(46.4000 mm, 71.1000 mm): Polygon of U1 on F.Silkscreen
 
 ** Found 0 unconnected pads **

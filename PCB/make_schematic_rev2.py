@@ -306,7 +306,7 @@ if sig is None:
     classes.append(sig)
 sig.update({"clearance": 0.25, "track_width": 0.4, "via_diameter": 1.1, "via_drill": 0.6})       # thin MCU lines only (module pads 1.5 mm pitch)
 pj["net_settings"]["netclass_patterns"] = [{"netclass": "Signal", "pattern": p} for p in
-    ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN", "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3")]
+    ("/IO*", "/EN", "/U0RXD", "/U0TXD", "/RF_DATA", "/LED_STATUS", "/RELAY_DRV", "/RESET_BTN", "/RS_DI", "/RS_DE", "/RS_RO", "/RS_RO3V3", "/RS_LED_*")]
 pj.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rules", {}).update(
     {"min_clearance": 0.25, "min_track_width": 0.4})
 pro.write_text(json.dumps(pj, indent=2) + "\n", encoding="utf-8")

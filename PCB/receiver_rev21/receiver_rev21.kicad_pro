@@ -361,6 +361,10 @@
       {
         "netclass": "Signal",
         "pattern": "/RS_RO3V3"
+      },
+      {
+        "netclass": "Signal",
+        "pattern": "/RS_LED_*"
       }
     ]
   },
