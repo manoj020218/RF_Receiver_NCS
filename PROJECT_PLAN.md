@@ -6,13 +6,14 @@ Started 2026-12-12. This folder is a copy of
 
 **Status:** the decisions in §9 are answered, and receiver firmware 0.2.0 is built (see §10).
 
-> **RESUME HERE (handoff, updated 2026-12-27)**: **Jenix SmartCall**, repo github.com/manoj020218/RF_Receiver_NCS (branch master, in sync with origin)
+> **RESUME HERE (handoff, updated 2026-12-29)**: **Jenix SmartCall**, repo github.com/manoj020218/RF_Receiver_NCS (branch master, in sync with origin)
 > - **Firmware:** 0.5.0 (optional access PIN) is built but **not yet flashed or tested on the bench**. The bench receiver 04C8 last ran 0.4.10 and was factory-reset, so it needs setup and a new cloud link.
-> - **App:** 0.3.1 (vc7) is rolled out to Closed testing Alpha. vc8 was used up on Play, so the next build is **vc9**. Play only: never host the APK.
+> - **App:** 0.3.2 (**vc9**) is built, signed and installed on the owner's Xiaomi phone (2026-12-29); files in `releases/app-0.3.2` (not in git). **Not uploaded to Play yet**: Closed testing Alpha still has 0.3.1 (vc7) as far as we know. The next build after this is vc10. Play only: never host the APK.
+> - **App fix in 0.3.2 (commit 9f3c6a7):** a siren time above the limit was saved as its first digit (30 → 3 s, Short pulse allows 10 s at most). Now it is refused with the allowed range, and the siren card has its own Save button. Tested against the demo receiver only, **not yet on a real receiver and siren**. No firmware change was needed.
 > - **Cloud:** live on the VPS (mosquitto 8883 TLS, pm2 `smartcall-bridge`); health check https://smartcall.jenix.in/cloud/v1/health. Deploy with `/d/gpdeploy/smartcall-cloud.sh`, and only with the owner's OK each time. The broker is shared with other products: no needless restarts.
 > - **Receiver PCB:** rev 2.1 is final, pushed 2026-12-24 (gerbers, BOM and CPL in `PCB/receiver_rev21/fab`). Firmware for this board needs `kRelayActiveLow=false`.
 > - **Not committed:** `PCB/receiver_rev21/Codex Audit.md` (written by another tool, not yet reviewed), a module photo, and a rev1 .kicad_pro touch.
-> - **Next:** flash and bench test fw 0.5.0; phase 3, the token display link (speech "Bed number N", scrolling calls); customer setup guide (Xiaomi Autostart / lock in Recents).
+> - **Next:** test the siren time on a real receiver (On for a time, 20 s, press a call button), then upload vc9 to Closed testing; flash and bench test fw 0.5.0; phase 3, the token display link (speech "Bed number N", scrolling calls); customer setup guide (Xiaomi Autostart / lock in Recents).
 
 
 ---
