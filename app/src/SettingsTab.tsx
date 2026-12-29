@@ -11,6 +11,7 @@ import { AccessPinSection } from "./AccessPin";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { activeMode, type ServiceMode } from "./modes";
 import { ModePicker } from "./ModePicker";
+import { checkNumber } from "./numberInput";
 import type { SavedReceiver } from "./saved";
 import type { Live } from "./useReceiver";
 
@@ -50,6 +51,8 @@ export function SettingsTab({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
+  /** Number fields holding a value the receiver would refuse: nothing is saved until they are corrected. */
+  const [invalid, setInvalid] = useState<string[]>([]);
   const [confirmForget, setConfirmForget] = useState(false);
   const [modeError, setModeError] = useState("");
 
@@ -117,6 +120,8 @@ export function SettingsTab({
     );
 
   const relay = draft.relay;
+  const markInvalid = (field: string, bad: boolean) =>
+    setInvalid((all) => (all.includes(field) === bad ? all : bad ? [...all, field] : all.filter((f) => f !== field)));
   const setRelay = (patch: Partial<NurseSettings["relay"]>) => setDraft({ ...draft, relay: { ...relay, ...patch } });
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
 
@@ -153,6 +158,21 @@ export function SettingsTab({
 
   const time = live.status?.time;
   const st = live.status;
+
+  // Shown in the siren card too: the only Save was far below it, so changes were left unsaved.
+  const saveBar = (
+    <>
+      {message ? <div className={message.ok ? "nc-ok" : "nc-error"}>{message.text}</div> : null}
+      {changed || invalid.length ? (
+        <div className="nc-hint" style={{ margin: "8px 0" }}>
+          {invalid.length ? `Not saved. Correct: ${invalid.join(", ")}.` : "Changed, but not on the receiver yet. Tap Save settings."}
+        </div>
+      ) : null}
+      <button className="sb-btn primary" disabled={!changed || busy || invalid.length > 0} onClick={() => void save()} type="button">
+        <FiSave size={15} /> Save settings
+      </button>
+    </>
+  );
 
   return (
     <>
@@ -300,18 +320,21 @@ export function SettingsTab({
 
         {relay.mode === "pulse" ? (
           <div className="nc-grid2">
-            <NumberField label="Pulse length (seconds)" max={10} min={0.05} onChange={(v) => setRelay({ pulseMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseMs / 1000} />
-            <NumberField label="Pulses per call" max={20} min={1} onChange={(v) => setRelay({ pulseCount: Math.round(v) })} step={1} value={relay.pulseCount} />
+            <NumberField onInvalid={markInvalid} label="Pulse length (seconds)" max={10} min={0.05} onChange={(v) => setRelay({ pulseMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseMs / 1000} />
+            <NumberField onInvalid={markInvalid} label="Pulses per call" max={20} min={1} onChange={(v) => setRelay({ pulseCount: Math.round(v) })} step={1} value={relay.pulseCount} />
             {relay.pulseCount > 1 ? (
-              <NumberField label="Gap between pulses (s)" max={10} min={0.05} onChange={(v) => setRelay({ pulseGapMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseGapMs / 1000} />
+              <NumberField onInvalid={markInvalid} label="Gap between pulses (s)" max={10} min={0.05} onChange={(v) => setRelay({ pulseGapMs: Math.round(v * 1000) })} step={0.1} value={relay.pulseGapMs / 1000} />
             ) : null}
           </div>
         ) : null}
+        {relay.mode === "pulse" ? <div className="nc-hint">Longer than 10 seconds? Choose “On for a time”.</div> : null}
         {relay.mode === "timed" || relay.mode === "until_attended" ? (
           <NumberField
+            key={relay.mode}
+            onInvalid={markInvalid}
             label={relay.mode === "timed" ? "On time (seconds)" : "Safety limit (seconds, 0 = none)"}
             max={3600}
-            min={0}
+            min={relay.mode === "timed" ? 1 : 0}
             onChange={(v) => setRelay({ onSeconds: Math.round(v) })}
             step={5}
             value={relay.onSeconds}
@@ -325,6 +348,8 @@ export function SettingsTab({
           </>
         ) : null}
 
+        {saveBar}
+
         <button
           className="sb-btn ghost"
           disabled={busy || live.link !== "online"}
@@ -332,8 +357,9 @@ export function SettingsTab({
           style={{ marginTop: 8 }}
           type="button"
         >
-          <FiZap size={14} /> Test relay now
+          <FiZap size={14} /> Test relay now (3 seconds)
         </button>
+        <div className="nc-hint">The test always runs 3 seconds, to check the wiring. The time set above is used for real calls.</div>
       </div>
 
       <div className="sb-sec">
@@ -341,8 +367,8 @@ export function SettingsTab({
       </div>
       <div className="sb-card nc-pad">
         <div className="nc-grid2">
-          <NumberField label="Hold button to attend (s)" max={30} min={0} onChange={(v) => setDraft({ ...draft, holdAttendSeconds: Math.round(v) })} step={1} value={draft.holdAttendSeconds} />
-          <NumberField label="Call is late after (min)" max={60} min={0} onChange={(v) => setDraft({ ...draft, overdueMinutes: Math.round(v) })} step={1} value={draft.overdueMinutes} />
+          <NumberField onInvalid={markInvalid} label="Hold button to attend (s)" max={30} min={0} onChange={(v) => setDraft({ ...draft, holdAttendSeconds: Math.round(v) })} step={1} value={draft.holdAttendSeconds} />
+          <NumberField onInvalid={markInvalid} label="Call is late after (min)" max={60} min={0} onChange={(v) => setDraft({ ...draft, overdueMinutes: Math.round(v) })} step={1} value={draft.overdueMinutes} />
         </div>
         <div className="nc-hint">0 switches the feature off.</div>
       </div>
@@ -370,10 +396,7 @@ export function SettingsTab({
         ) : null}
       </div>
 
-      {message ? <div className={message.ok ? "nc-ok" : "nc-error"}>{message.text}</div> : null}
-      <button className="sb-btn primary" disabled={!changed || busy} onClick={() => void save()} type="button">
-        <FiSave size={15} /> Save settings
-      </button>
+      {saveBar}
 
       <div className="sb-sec" style={{ marginTop: 22 }}>
         <h3>Receiver</h3>
@@ -441,26 +464,51 @@ export function SettingsTab({
   );
 }
 
-function NumberField({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  onInvalid
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+  onInvalid: (field: string, bad: boolean) => void;
+}) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
+  const checked = checkNumber(text, min, max);
+  const error = "error" in checked ? checked.error : "";
+  useEffect(() => {
+    onInvalid(label, error !== "");
+    return () => onInvalid(label, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [label, error]);
   return (
     <div className="sb-field">
       <label>{label}</label>
       <input
+        aria-invalid={error !== ""}
         inputMode="decimal"
         max={max}
         min={min}
-        onBlur={() => setText(String(value))}
+        onBlur={() => text.trim() === "" && setText(String(value))}
         onChange={(e) => {
           setText(e.target.value);
-          const v = Number(e.target.value);
-          if (e.target.value !== "" && Number.isFinite(v) && v >= min && v <= max) onChange(v);
+          const next = checkNumber(e.target.value, min, max);
+          if ("value" in next) onChange(next.value);
         }}
         step={step}
         type="number"
         value={text}
       />
+      {error ? <div className="nc-error">{error}</div> : null}
     </div>
   );
 }
